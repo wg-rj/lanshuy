@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v148</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v151</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -981,37 +981,40 @@ function verdictCard(r, meta) {
       if (!hh) return '';
       var NM = ['让胜', '让平', '让负'];
       var rows = '';
+      var ivs = hh.map(function (x) { return 1 / x; });
+      var ivt = ivs[0] + ivs[1] + ivs[2];
+      var mkt = ivs.map(function (x) { return x / ivt; });
+      var vig = 1 - 1 / ivt;
       for (var k = 0; k < 3; k++) {
         if (!(rp[k] > 0.001) || !(hh[k] > 1)) continue;
-        var fair = 1 / rp[k];
-        var gap = hh[k] / fair - 1;          // 负=赔率给少了=贵
+        var dpp = (rp[k] - mkt[k]) * 100;      // 模型比市场去水高/低几个点
         var col, lab;
-        if (gap <= -0.05) { col = '#B0503A'; lab = '贵 ' + Math.round(-gap * 100) + '%'; }
-        else if (gap >= 0.05) { col = '#2E7D32'; lab = '便宜 ' + Math.round(gap * 100) + '%'; }
+        if (dpp <= -5) { col = '#B0503A'; lab = '模型低 ' + Math.round(-dpp) + 'pp'; }
+        else if (dpp >= 5) { col = '#2E7D32'; lab = '模型高 ' + Math.round(dpp) + 'pp'; }
         else { col = '#8A6D1F'; lab = '差不多'; }
         rows += '<tr style="border-top:1px solid #eef2f7">' +
           '<td style="padding:5px 2px">' + NM[k] + '</td>' +
-          '<td style="text-align:right;padding:5px 2px">' + fair.toFixed(2) + '</td>' +
-          '<td style="text-align:right;padding:5px 2px">' + hh[k].toFixed(2) + '</td>' +
+          '<td style="text-align:right;padding:5px 2px">' + (rp[k] * 100).toFixed(0) + '%</td>' +
+          '<td style="text-align:right;padding:5px 2px">' + (mkt[k] * 100).toFixed(0) + '%</td>' +
           '<td style="text-align:right;padding:5px 2px;color:' + col + ';font-weight:600">' +
           lab + '</td></tr>';
       }
       if (!rows) return '';
       return '<div style="margin-top:9px;padding:9px 11px;background:#F7F9FC;' +
         'border:1px solid #E4EAF2;border-radius:9px">' +
-        '<b style="color:#0B1F33">这三档，哪档贵、哪档便宜</b><br>' +
-        '<span style="color:#8A95A3;font-size:12.5px">公平赔率 = 1 ÷ 模型算的概率' +
-        '　竞彩给的这个价，比公平价高还是低</span>' +
+        '<b style="color:#0B1F33">这三档：模型怎么看，市场怎么定价</b><br>' +
+        '<span style="color:#8A95A3;font-size:12.5px">左边是模型算的概率' +
+        '　右边是竞彩三档去水后的概率，差 5 点以上才算分歧</span>' +
         '<table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px">' +
         '<tr style="color:#7A8797"><th style="text-align:left;padding:3px 2px">档位</th>' +
-        '<th style="text-align:right;padding:3px 2px">公平赔率</th>' +
-        '<th style="text-align:right;padding:3px 2px">竞彩给</th>' +
+        '<th style="text-align:right;padding:3px 2px">模型</th>' +
+        '<th style="text-align:right;padding:3px 2px">市场去水</th>' +
         '<th style="text-align:right;padding:3px 2px">判断</th></tr>' +
         rows + '</table>' +
         '<div style="margin-top:6px;color:#8A95A3;font-size:12px;line-height:1.7">' +
-        '「贵」= 赔率给少了，长期买它亏得多；「便宜」= 相对划算。<br>' +
-        '但注意：三档里通常总有一档「便宜」，因为抽水摊在另外两档上——' +
-        '别看到「便宜」就以为有优势。</div></div>';
+        '「模型高/低」= 模型的概率减去市场去水后的概率，单位是百分点。<br>' +
+        '这个抽水是 <b>' + (vig * 100).toFixed(1) + '%</b>（三档去水后合计 100%）。<br>' +
+        '差 5 个点以内都算差不多——别把抽水当成定价错误。</div></div>';
     })();
 
     h += '<div style="padding:8px 2px;border-bottom:1px dashed #eef2f7;line-height:1.8">' +
@@ -1032,8 +1035,53 @@ function verdictCard(r, meta) {
          '</div>';
   }
 
-  // ④ 比分
+  // ④ 比分（三段：方向 → 进球档 → 具体比分）
   const top1 = (r.top5 && r.top5[0]) ? r.top5[0] : (r.top3 && r.top3[0] ? r.top3[0] : null);
+  h += (function () {
+    try {
+      var Mx = CUR && CUR.m ? CUR.m : null;
+      if (!Mx) return '';
+      var nm = Mx.length;
+      var ps = r.p || [0, 0, 0];
+      var pi = ps.indexOf(Math.max.apply(null, ps));
+      var RN = ['主胜', '平局', '客胜'];
+      var okDir = function (i, j) {
+        return pi === 0 ? i > j : (pi === 1 ? i === j : i < j);
+      };
+      var dirTot = 0;
+      for (var i = 0; i < nm; i++) for (var j = 0; j < nm; j++) {
+        if (okDir(i, j)) dirTot += Mx[i][j];
+      }
+      var cells = [];
+      for (var i2 = 0; i2 < nm; i2++) for (var j2 = 0; j2 < nm; j2++) {
+        if (okDir(i2, j2) && Mx[i2][j2] > 0.001) {
+          cells.push([Mx[i2][j2] / (dirTot || 1), i2, j2]);
+        }
+      }
+      cells.sort(function (a, b) { return b[0] - a[0]; });
+      var top3 = cells.slice(0, 3).map(function (c) {
+        return c[1] + '-' + c[2] + ' ' + (c[0] * 100).toFixed(0) + '%';
+      }).join('　');
+      var warn = '';
+      var t = r.tg || [];
+      var p3 = (t[3] || 0) + (t[4] || 0) + (t[5] || 0) + (t[6] || 0) + (t[7] || 0);
+      var t1 = top1 ? String(top1[1]).replace(':', '-') : '';
+      if (p3 >= 0.55 && t1 === '1-1') {
+        warn = '<div style="margin-top:5px;padding:7px 9px;background:#FDECEA;' +
+          'border:1px solid #F5C6C0;border-radius:7px;color:#8B2E23;font-size:12.5px">' +
+          '⚠ 这场三球以上 <b>' + Math.round(p3 * 100) + '%</b>，' +
+          '1-1 只是「单格里最高」——别拿它当推荐。<br>' +
+          '想表达「进球多」，应该看<b>总进球玩法</b>；想买比分，看上面「赢几个」那一支。</div>';
+      }
+      return '<div style="margin:2px 0 8px;padding:8px 10px;background:#F2F7F2;' +
+        'border:1px solid #D8E6D8;border-radius:8px;font-size:12.5px;line-height:1.75">' +
+        '<b style="color:#2E6B2E">④ 比分 · 方向内最可能的三个（' + RN[pi] + ' ' +
+        (dirTot * 100).toFixed(0) + '%），比分最可能：</b><br>' +
+        '<span style="color:#3F5A3F">' + top3 + '</span>' +
+        '<div style="color:#7A8F7A;font-size:12px;margin-top:3px">' +
+        '这是「方向对了之后」的分布，不是全场概率。</div>' + warn + '</div>';
+    } catch (e) { return ''; }
+  })();
   h += '<div style="padding:8px 2px;line-height:1.8">' +
        '<b style="color:#0B1F33">④ 比分</b><br>';
   (function () {
@@ -2642,8 +2690,11 @@ renderRec = function () {
         const bd = _funBand(fv);
         const pack = FUN_DIST[bd + RES];
         if (!pack || !pack.s) return null;
+        let gr = null;
+        try { gr = scoreMatrix(x.r.lh, x.r.la); } catch (e) { gr = null; }
         const scan = function (lo, hi) {
           let b = null;
+          const arr = [];
           for (const s in pack.s) {
             const cnt = pack.s[s];
             const sh = cnt / pack.n;
@@ -2652,40 +2703,96 @@ renderRec = function () {
             const hh = +q[0], aa = +q[1];
             const okd = RES === 'H' ? hh > aa : (RES === 'D' ? hh === aa : hh < aa);
             if (!okd) continue;
-            if (!b || cnt > b.cnt) b = { s: s, cnt: cnt, sh: sh };
+            let mp = 0;
+            try { mp = (gr && gr[hh] && gr[hh][aa]) ? gr[hh][aa] : 0; } catch (e) { mp = 0; }
+            // 排序用这场的模型概率：同一档位的不同比赛会挑出不同比分
+            arr.push({ s: s, cnt: cnt, sh: sh, mp: mp });
           }
-          return b;
+          arr.sort(function (x, y) { return y.mp - x.mp; });
+          return arr.length ? arr[0] : null;
         };
         let best = scan(0.02, 0.10);          // 首选：赔率高但不算瞎猜
-        if (!best) best = scan(0.01, 0.18);   // 兜底：放宽
+        if (!best || !(best.mp > 0)) best = scan(0.01, 0.18);   // 兜底：放宽
         if (!best) return null;
-        return { m: x.m, txt: best.s, sh: best.sh, cnt: best.cnt,
-                 n: pack.n, res: RES };
-      }).filter(Boolean).sort((a, b) => b.sh - a.sh);
+        // 顺带给第二选择，避免所有同档位比赛只显示同一个比分
+        let second = null;
+        try {
+          const arr2 = [];
+          for (const s in pack.s) {
+            const cnt = pack.s[s], sh = cnt / pack.n;
+            if (sh < 0.015 || sh > 0.18) continue;
+            const q = s.split(':'), hh = +q[0], aa = +q[1];
+            const okd = RES === 'H' ? hh > aa : (RES === 'D' ? hh === aa : hh < aa);
+            if (!okd || s === best.s) continue;
+            let mp = 0;
+            try { mp = (gr && gr[hh] && gr[hh][aa]) ? gr[hh][aa] : 0; } catch (e) { mp = 0; }
+            arr2.push({ s: s, mp: mp, sh: sh });
+          }
+          arr2.sort(function (x, y) { return y.mp - x.mp; });
+          if (arr2.length && arr2[0].mp > 0) second = arr2[0];
+        } catch (e) { second = null; }
+        // 角色二：模型在这方向里最可能的比分
+        let likely = null;
+        try {
+          for (const s in pack.s) {
+            const q = s.split(':'), hh = +q[0], aa = +q[1];
+            const okd = RES === 'H' ? hh > aa : (RES === 'D' ? hh === aa : hh < aa);
+            if (!okd) continue;
+            let mp = 0;
+            try { mp = (gr && gr[hh] && gr[hh][aa]) ? gr[hh][aa] : 0; } catch (e) { mp = 0; }
+            if (mp > 0 && (!likely || mp > likely.mp)) {
+              likely = { s: s, mp: mp, sh: pack.s[s] / pack.n };
+            }
+          }
+        } catch (e) { likely = null; }
+        // 角色三：同档位历史出现最多的比分
+        let common = null;
+        try {
+          for (const s in pack.s) {
+            const q = s.split(':'), hh = +q[0], aa = +q[1];
+            const okd = RES === 'H' ? hh > aa : (RES === 'D' ? hh === aa : hh < aa);
+            if (!okd) continue;
+            const cnt = pack.s[s];
+            if (!common || cnt > common.cnt) {
+              common = { s: s, cnt: cnt, sh: cnt / pack.n };
+            }
+          }
+        } catch (e) { common = null; }
+        return { m: x.m, res: RES,
+                 a: { s: best.s, sh: best.sh, cnt: best.cnt, mp: best.mp },
+                 b: likely, c: common };
+      }).filter(Boolean).sort((a, b) => b.mp - a.mp);
       if (!list.length) {
         h += '<div class="tip" style="color:#B0503A">今天没有符合条件的场次</div>';
       } else {
-        h += '<div class="strow" style="font-size:12px;color:#7A8797;padding-bottom:4px">' +
-             '<span style="flex:1">比赛</span><span style="width:52px;text-align:right">比分</span>' +
-             '<span style="width:60px;text-align:right">同类占比</span>' +
-             '<span style="width:56px;text-align:right">同类场次</span></div>';
+        const DIRN = { H: '主胜', D: '平局', A: '客胜' };
+        const line = function (tag, s, mp, sh, cnt) {
+          return '<div style="display:flex;gap:6px;padding:2px 0;font-size:12.5px">' +
+            '<span style="width:64px;color:#94A1B2">' + tag + '</span>' +
+            '<span style="width:46px;font-weight:700;color:#0B1F33">' + s + '</span>' +
+            '<span style="width:68px;color:#0E6B66">模型 ' +
+            (mp > 0 ? (mp * 100).toFixed(1) + '%' : '—') + '</span>' +
+            '<span style="width:72px;color:#8A95A3">同类 ' +
+            (sh > 0 ? (sh * 100).toFixed(1) + '%' : '—') + '</span>' +
+            '<span style="flex:1;text-align:right;color:#B0BAC7">' +
+            (cnt ? cnt + ' 次' : '') + '</span></div>';
+        };
         for (const x of list.slice(0, 8)) {
-          const col = x.sh >= 0.06 ? '#2E7D32' : (x.sh >= 0.035 ? '#8A6D1F' : '#B0503A');
-          h += '<div class="strow" style="padding:10px 2px">' +
-               '<span style="flex:1">' + x.m.h + ' vs ' + x.m.a +
-               '<br><s style="font-size:11px;color:#94A1B2;text-decoration:none">' +
-               _mLbl(x.m) + '　' +
-               (x.res === 'H' ? '方向主胜' : (x.res === 'D' ? '方向平局' : '方向客胜')) +
-               '</s></span>' +
-               '<span style="width:52px;text-align:right;font-weight:700">' + x.txt + '</span>' +
-               '<span style="width:60px;text-align:right;color:' + col + '">' +
-               (x.sh * 100).toFixed(1) + '%</span>' +
-               '<span style="width:56px;text-align:right;color:#8A95A3">' + x.cnt + '</span></div>';
+          h += '<div style="padding:10px 2px;border-bottom:1px dashed #eef2f7">' +
+            '<div style="font-weight:600;color:#0B1F33">' + x.m.h + ' vs ' + x.m.a + '</div>' +
+            '<div style="font-size:11px;color:#94A1B2;padding-bottom:4px">' +
+            _mLbl(x.m) + '　方向' + DIRN[x.res] + '</div>';
+          if (x.a) h += line('有性价比', x.a.s, x.a.mp, x.a.sh, x.a.cnt);
+          if (x.b) h += line('最可能', x.b.s, x.b.mp, x.b.sh, 0);
+          if (x.c) h += line('历史最常', x.c.s, 0, x.c.sh, x.c.cnt);
+          h += '</div>';
         }
       }
-      h += '<div class="tip" style="margin-top:10px;color:#8A95A3">' +
-           '「同类占比」= 同赔率档同方向里，这个比分出现的比例。' +
-           '2%~10% 之间才算「赔率高但不算瞎猜」。</div>';
+      h += '<div class="tip" style="margin-top:10px;color:#8A95A3;line-height:1.8">' +
+           '三个格子各管一件事：<br>' +
+           '<b>有性价比</b>：赔率高、但同档历史占比 2~10%，不是瞎猜<br>' +
+           '<b>最可能</b>：模型在这个方向里给得最高的一格（保底用）<br>' +
+           '<b>历史最常</b>：同赔率档同方向出现次数最多（跟着大盘走）</div>';
       h += '</div>';
       continue;
     }
@@ -4074,9 +4181,28 @@ function renderFun() {
 
   if (FUN_ROWS === null) {
     box.innerHTML = '<div class="card"><div class="tip">正在读赔率快照…</div></div>';
-    fetchTO('https://raw.githubusercontent.com/wg-rj/lanshuy/main/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv?v=' +
-            Date.now(), 15000, { cache: 'no-store' })
-      .then(r => r.text())
+    var FUN_SRC = [
+      'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv',
+      'https://raw.githubusercontent.com/wg-rj/lanshuy/main/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv',
+      'https://wg-rj.github.io/lanshuy/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv'
+    ];
+    var trySrc = function (i) {
+      if (i >= FUN_SRC.length) {
+        throw new Error('三个源都打不开（jsDelivr / raw / github.io）');
+      }
+      var u = FUN_SRC[i] + (i === 0 ? '?t=' + Date.now() : '?v=' + Date.now());
+      return fetchTO(u, 12000, { cache: 'no-store' })
+        .then(function (r) {
+          if (!r || (r.ok === false)) throw new Error('源 ' + (i + 1) + ' 失败');
+          return r.text();
+        })
+        .then(function (t) {
+          if (!t || t.length < 200) throw new Error('源 ' + (i + 1) + ' 内容空');
+          return t;
+        })
+        .catch(function () { return trySrc(i + 1); });
+    };
+    trySrc(0)
       .then(t => {
         const rows = _csv(t);
         const head = rows.shift() || [];
@@ -4132,7 +4258,12 @@ function renderFun() {
     const pack = FUN_DIST[bd + res];
     if (!pack) continue;
 
-    // 比分候选
+    // 比分候选：历史占比只当门槛，排序用这场的 模型概率 × 赔率
+    let mg = null;
+    try {
+      const pr = predict([o1, o2, o3]);
+      mg = scoreMatrix(pr.lh, pr.la);
+    } catch (e) { mg = null; }
     const sc = [];
     for (const s in crs) {
       const od = _num(crs[s]);
@@ -4143,9 +4274,11 @@ function renderFun() {
       if (!okd) continue;
       const cnt = (pack.s || {})[s] || 0;
       if (cnt < 3) continue;
-      sc.push({ s: s, o: od, c: cnt, r: cnt / pack.n });
+      let mp = 0;
+      try { mp = (mg && mg[hh] && mg[hh][aa]) ? mg[hh][aa] : 0; } catch (e) { mp = 0; }
+      sc.push({ s: s, o: od, c: cnt, r: cnt / pack.n, ev: mp * od, mp: mp });
     }
-    sc.sort((a, b) => b.r - a.r);
+    sc.sort((a, b) => b.ev - a.ev);
 
     // 半全场候选
     const hf = [];
@@ -4173,13 +4306,16 @@ function renderFun() {
 
     if (sc.length) {
       h += '<div class="sv" style="margin-top:6px"><div class="sh">' +
-        '<span>比分</span><span>赔率</span><span>同类占比</span><span>把握</span></div>';
+        '<span>比分</span><span>赔率</span><span>同类占比</span><span>把握</span>' +
+        '<span>这场概率</span></div>';
       for (const x of sc.slice(0, 2)) {
         const L = lv(x.r);
         h += '<div class="sr"><span><b>' + x.s + '</b></span>' +
           '<span>' + x.o.toFixed(1) + '</span>' +
           '<span>' + (x.r * 100).toFixed(1) + '%</span>' +
-          '<span style="color:' + L[1] + ';font-weight:600">' + L[0] + '</span></div>';
+          '<span style="color:' + L[1] + ';font-weight:600">' + L[0] + '</span>' +
+          '<span style="font-size:11px;color:#94A1B2">' +
+          (x.mpTxt ? '模型 ' + x.mpTxt + '%' : '') + '</span></div>';
       }
       h += '</div>';
     }

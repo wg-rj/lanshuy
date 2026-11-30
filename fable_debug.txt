@@ -5,21 +5,5 @@ model = anthropic/claude-fable-5.2
 pwd = /home/runner/work/lanshuy/lanshuy
 今日预测.json 存在 = yes
 === 脚本输出 ===
-今日 10 场（云端更新 2026-11-30 01:21）
-Fable HTTP 402 {"error":{"message":"Insufficient credits. This account never purchased credits. Make sure your key is on the correct account or org, and if so, purchase more at https://openrouter.ai/settings/credits","code":402,"metadata":{"limit_source":"openrouter_credits","remedy_hint":"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance."}}}
-
-编号      对阵                    我的         概率　Fable     F概率　F比分   
-----------------------------------------------------------------------------
-周一005   卡萨皮亚 vs 布拉加           客胜      66.0%　—        0.0%　—     
-周日023   科林蒂安 vs 格雷米奥          主胜      64.8%　—        0.0%　—     
-周一002   利勒斯特 vs 汉坎            主胜      57.8%　—        0.0%　—     
-周一003   卡利亚里 vs AC米兰          客胜      57.3%　—        0.0%　—     
-周日020   科莫 vs 尤文图斯            主胜      56.5%　—        0.0%　—     
-周一001   莱切 vs 亚特兰大            客胜      52.7%　—        0.0%　—     
-周日019   多特蒙德 vs 勒沃库森          主胜      52.4%　—        0.0%　—     
-周日022   波尔图 vs 里斯本            主胜      51.6%　—        0.0%　—     
-周一004   西班牙人 vs 赫塔费           主胜      48.6%　—        0.0%　—     
-周日021   里昂 vs 摩纳哥             主胜      43.9%　—        0.0%　—     
-
-写入 台账_Fable.csv（10 场）
+今日 0 场（云端更新 None）
 退出码 = 0

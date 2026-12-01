@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v154</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v156</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -512,6 +512,37 @@ const TB=(function(){const t=new Float64Array(NG*NG*3);
 function targetTotal(ph,pd){const x=4.860176+49.726868*ph-33.017954*pd-55.647062*ph*ph+45.72*pd*pd-146.291582*ph*pd
  +6.616203*ph*ph*ph+35.885996*pd*pd*pd+103.161029*ph*ph*pd+97.962465*ph*pd*pd;
  return Math.min(Math.max(x,1.7),5.5);}
+const TGT=(function(){
+ const t=new Float64Array(NG*NG*8);
+ for(let i=0;i<NG;i++)for(let j=0;j<NG;j++){
+  const m=scoreMatrix(GRID[i],GRID[j]);
+  const b=new Float64Array(8);
+  for(let x=0;x<KM;x++)for(let y=0;y<KM;y++){const q=x+y;b[q>=7?7:q]+=m[x][y];}
+  const o=(i*NG+j)*8;
+  for(let k=0;k<8;k++)t[o+k]=b[k];
+ }
+ return t;})();
+function tgProbs(tg){
+ if(!tg)return null;
+ const o=[];
+ for(let k=0;k<8;k++){const v=parseFloat(tg['s'+k]);if(!(v>1))return null;o.push(v);}
+ let s=0;for(let k=0;k<8;k++)s+=1/o[k];
+ const p=[];for(let k=0;k<8;k++)p.push((1/o[k])/s);
+ return p;
+}
+function jointLambda(ph,pd,pa,ptg){
+ let best=-1,be=Infinity;
+ for(let i=0;i<NG;i++)for(let j=0;j<NG;j++){
+  const k=(i*NG+j)*3;
+  let e=(TB[k]-ph)**2+(TB[k+1]-pd)**2+(TB[k+2]-pa)**2;
+  const o=(i*NG+j)*8;
+  for(let q=0;q<8;q++){const d=TGT[o+q]-ptg[q];e+=d*d/8;}
+  if(e<be){be=e;best=i*NG+j;}
+ }
+ if(best<0)return null;
+ const i=Math.floor(best/NG),j=best%NG,z=2*ph-1;
+ return [GRID[i]*(1+STRETCH*z),GRID[j]*(1-STRETCH*z)];
+}
 function fitLambda(ph,pd,pa){let mn=Infinity;const sse=new Float64Array(NG*NG);
  for(let i=0;i<NG;i++)for(let j=0;j<NG;j++){const k=(i*NG+j)*3;
   const e=(TB[k]-ph)**2+(TB[k+1]-pd)**2+(TB[k+2]-pa)**2;sse[i*NG+j]=e;if(e<mn)mn=e;}
@@ -532,10 +563,12 @@ function tierHtft(p){return p>=0.40?'高':p>=0.30?'中':p>=0.20?'低':'很低';}
 function tierScore(p){return p>=0.33?'高':p>=0.28?'中':p>=0.23?'低':'很低';}
 function upsetRisk(p){return p>=0.75?'低':p>=0.65?'较低':p>=0.55?'中':p>=0.45?'高':'极高';}
 
-function predict(eu){const inv=eu.map(x=>1/x),s=inv.reduce((a,b)=>a+b,0),p0=inv.map(x=>x/s);
+function predict(eu,ttg){const inv=eu.map(x=>1/x),s=inv.reduce((a,b)=>a+b,0),p0=inv.map(x=>x/s);
  /* 温度锐化 T=0.90：只影响显示的胜平负概率，比分/半全场矩阵仍用原始去水值 */
  const _s1=p0.map(x=>Math.pow(x,1/0.90)),_s2=_s1.reduce((a,b)=>a+b,0),p=_s1.map(x=>x/_s2);
- const L=fitLambda(p0[0],p0[1],p0[2]),lh=L[0],la=L[1],m=scoreMatrix(lh,la);
+ let L=fitLambda(p0[0],p0[1],p0[2]);
+ if(ttg){const _ptg=tgProbs(ttg);if(_ptg){const _J=jointLambda(p0[0],p0[1],p0[2],_ptg);if(_J)L=_J;}}
+ const lh=L[0],la=L[1],m=scoreMatrix(lh,la);
  const flat=[];for(let i=0;i<KM;i++)for(let j=0;j<KM;j++)flat.push([m[i][j],i+':'+j]);
  flat.sort((x,y)=>y[0]-x[0]);
  const tg=new Array(8).fill(0);
@@ -838,6 +871,56 @@ function verdictCard(r, meta) {
        Math.round(tgOver*100) + '%</b>（以模型为准）</span><br>' +
        '<span style="color:#8A95A3">「同赔率档」只看了一个赔率数字，实测比模型差；' +
        '两边差得多的时候，信模型。</span>';
+  // 三个格子：有性价比 / 最可能 / 历史最常（详情页版）
+  h += (function () {
+    try {
+      var Mx = CUR && CUR.m ? CUR.m : null;
+      if (!Mx) return '';
+      var e2 = (meta.eu || (CUR.meta && CUR.meta.eu) || []);
+      var oh = +e2[0], oa = +e2[2];
+      if (!(oh > 1) || !(oa > 1)) return '';
+      var sg = r.p || [0, 0, 0];
+      var pi = sg.indexOf(Math.max.apply(null, sg));
+      var RESK = ['H', 'D', 'A'][pi];
+      var RN = ['主胜', '平局', '客胜'][pi];
+      var bd = _funBand(Math.min(oh, oa));
+      var pack = FUN_DIST[bd + RESK];
+      if (!pack || !pack.s) return '';
+      var nm = Mx.length;
+      var cnt = function (i, j) {
+        return i > j ? (pi === 0 ? 1 : 0) : (i === j ? (pi === 1 ? 1 : 0) : (pi === 2 ? 1 : 0));
+      };
+      var cost = null, likely = null, common = null;
+      for (var sk in pack.s) {
+        var q = sk.split(':');
+        var hh = +q[0], aa = +q[1];
+        if (!cnt(hh, aa)) continue;
+        var mp = (Mx[hh] && Mx[hh][aa]) ? Mx[hh][aa] : 0;
+        var sh = pack.s[sk] / pack.n;
+        var o = { s: sk, mp: mp, sh: sh, c: pack.s[sk] };
+        if (sh >= 0.02 && sh <= 0.10 && (!cost || mp > cost.mp)) cost = o;
+        if (!likely || mp > likely.mp) likely = o;
+        if (!common || o.c > common.c) common = o;
+      }
+      if (!likely) return '';
+      var line1 = function (tag, o) {
+        if (!o) return '';
+        return '<div style="display:flex;gap:6px;padding:2px 0;font-size:12.5px">' +
+          '<span style="width:64px;color:#94A1B2">' + tag + '</span>' +
+          '<span style="width:46px;font-weight:700;color:#0B1F33">' + o.s + '</span>' +
+          '<span style="width:68px;color:#0E6B66">模型 ' + (o.mp * 100).toFixed(1) + '%</span>' +
+          '<span style="width:72px;color:#8A95A3">同类 ' + (o.sh * 100).toFixed(1) + '%</span>' +
+          '<span style="flex:1;text-align:right;color:#B0BAC7">' + o.c + ' 次</span></div>';
+      };
+      return '<div style="margin:2px 0 8px;padding:9px 11px;background:#F7F9FC;' +
+        'border:1px solid #E4EAF2;border-radius:8px;font-size:12.5px;line-height:1.7">' +
+        '<b style="color:#4A5A6A">三个格子（同档 ' + pack.n + ' 场，方向' + RN + '）</b>' +
+        line1('有性价比', cost) + line1('最可能', likely) + line1('历史最常', common) +
+        '<div style="color:#8A95A3;font-size:12px;padding-top:3px">' +
+        '有性价比＝赔率高但同档占比 2~10%；最可能＝模型给得最高；历史最常＝同档出现最多。</div></div>';
+    } catch (e) { return ''; }
+  })();
+
   h += (function () {
     var t = r.tg || [];
     var p3 = (t[3] || 0) + (t[4] || 0) + (t[5] || 0) + (t[6] || 0) + (t[7] || 0);
@@ -5418,7 +5501,7 @@ document.querySelectorAll('.tabs button').forEach(b=>{
 document.getElementById('calc').onclick=()=>{
   const oh=+document.getElementById('oh').value,od=+document.getElementById('od').value,oa=+document.getElementById('oa').value;
   if(!(oh>0&&od>0&&oa>0)){alert('把三个欧赔填上');return;}
-  const r=predict([oh,od,oa]);
+  const r=predict([oh,od,oa], window._TTG||null);
   CUR={m:scoreMatrix(r.lh,r.la),r};
   const meta={date:new Date().toISOString().slice(0,10),
     home:document.getElementById('h').value||'主队',away:document.getElementById('a').value||'客队',
@@ -5695,6 +5778,9 @@ window.pickOdds=function(i){
   // 记住近期战绩（近5场），用于「状态推算比分」
   try { window._REC = (m && m.recent) ? m.recent : (window._CLOUD_REC || null); }
   catch (e) { window._REC = null; }
+  // 记住总进球赔率，用于「联合拟合」
+  try { window._TTG = (m && m.raw && m.raw.ttg) ? m.raw.ttg : null; }
+  catch (e) { window._TTG = null; }
   document.getElementById('h').value=m.h||'';
   document.getElementById('a').value=m.a||'';
   document.getElementById('hc').value=(m.line===''||m.line==null)?'':m.line;

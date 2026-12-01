@@ -92,6 +92,17 @@ for m in raw:
             except Exception:
                 continue
         return out
+    ttg = {}
+    for k, v in (m.get("ttg") or {}).items():
+        if not isinstance(k, str) or not k.startswith("s") or k.endswith("f"):
+            continue
+        try:
+            o = float(v)
+        except (TypeError, ValueError):
+            continue
+        if o > 1:
+            ttg[k] = o
+
     rc = m.get("recent") or {}
     h2h = []
     for x in (m.get("h2h") or [])[:5]:
@@ -116,6 +127,7 @@ for m in raw:
         "jh": hd.get("h"), "jd": hd.get("d"), "ja": hd.get("a"),
         "recent": {"home": _slim(rc.get("home")), "away": _slim(rc.get("away"))},
         "h2h": h2h,
+        "ttg": ttg,
     })
 print(f"   在售 {len(rows)} 场")
 if not rows:

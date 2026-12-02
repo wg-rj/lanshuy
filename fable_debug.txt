@@ -5,5 +5,24 @@ model = anthropic/claude-fable-5.2
 pwd = /home/runner/work/lanshuy/lanshuy
 今日预测.json 存在 = yes
 === 脚本输出 ===
-今日 0 场（云端更新 None）
+今日 13 场（云端更新 2026-12-02 14:25）
+Fable HTTP 402 {"error":{"message":"Insufficient credits. This account never purchased credits. Make sure your key is on the correct account or org, and if so, purchase more at https://openrouter.ai/settings/credits","code":402,"metadata":{"limit_source":"openrouter_credits","remedy_hint":"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance."}}}
+
+编号      对阵                    我的         概率　Fable     F概率　F比分   
+----------------------------------------------------------------------------
+周三003   利物浦 vs 桑德兰            主胜      76.4%　—        0.0%　—     
+周四003   尤文图斯 vs 萨索洛           主胜      75.4%　—        0.0%　—     
+周三011   巴萨 vs 马竞              主胜      70.6%　—        0.0%　—     
+周三005   切尔西 vs 水晶宫            主胜      61.7%　—        0.0%　—     
+周三006   曼城 vs 利兹联             主胜      60.3%　—        0.0%　—     
+周四002   热刺 vs 富勒姆             主胜      57.4%　—        0.0%　—     
+周三009   布伦特 vs 阿森纳            客胜      50.4%　—        0.0%　—     
+周三008   维拉 vs 埃弗顿             主胜      50.3%　—        0.0%　—     
+周三004   赫尔城 vs 诺丁汉            客胜      50.0%　—        0.0%　—     
+周三002   勒沃库森 vs 莱红牛           主胜      50.0%　—        0.0%　—     
+周三007   法兰克福 vs 多特蒙德          客胜      46.3%　—        0.0%　—     
+周三010   纽卡斯尔 vs 曼联            主胜      43.0%　—        0.0%　—     
+周三001   全北现代 vs 大阪钢巴          主胜      40.5%　—        0.0%　—     
+
+写入 台账_Fable.csv（13 场）
 退出码 = 0

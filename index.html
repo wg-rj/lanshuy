@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v156</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v158</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -871,6 +871,50 @@ function verdictCard(r, meta) {
        Math.round(tgOver*100) + '%</b>（以模型为准）</span><br>' +
        '<span style="color:#8A95A3">「同赔率档」只看了一个赔率数字，实测比模型差；' +
        '两边差得多的时候，信模型。</span>';
+  // 市场比分排序（按比分赔率从低到高）
+  function _mktScore(cur, modelTop) {
+    try {
+      var raw = (cur && cur.m && cur.m.raw) || (cur && cur.raw) || null;
+      if (!raw || !raw.crs) return '';
+      var cells = [];
+      for (var k in raw.crs) {
+        var o = parseFloat(raw.crs[k]);
+        if (!(o > 1)) continue;
+        var hh, aa;
+        if (k.indexOf(':') > 0) {
+          var q = k.split(':');
+          hh = +q[0]; aa = +q[1];
+        } else if (/^s\d{4}$/.test(k)) {
+          hh = +k.substr(1, 2); aa = +k.substr(3, 2);
+        } else { continue; }
+        if (hh > 6 || aa > 6) continue;
+        cells.push({ s: hh + ':' + aa, o: o });
+      }
+      if (cells.length < 8) return '';
+      var inv = 0;
+      for (var i = 0; i < cells.length; i++) inv += 1 / cells[i].o;
+      cells.sort(function (x, y) { return x.o - y.o; });
+      var out = '<div style="margin-top:6px;padding-top:6px;' +
+        'border-top:1px dashed #E4EAF2">' +
+        '<b style="color:#4A5A6A">市场怎么排（比分赔率从低到高）</b>';
+      for (var j = 0; j < 3 && j < cells.length; j++) {
+        var c = cells[j];
+        var imp = (1 / c.o) / inv;
+        out += '<div style="display:flex;gap:6px;padding:1px 0;font-size:12.5px">' +
+          '<span style="width:46px;font-weight:700;color:#0B1F33">' + c.s + '</span>' +
+          '<span style="width:70px;color:#8A95A3">赔 ' + c.o.toFixed(2) + '</span>' +
+          '<span style="color:#0E6B66">隐含 ' + (imp * 100).toFixed(1) + '%</span></div>';
+      }
+      var same = modelTop && cells[0] && cells[0].s === modelTop;
+      out += '<div style="color:' + (same ? '#2E7D32' : '#B0506B') +
+        ';font-size:12px;padding-top:2px">' +
+        (same ? '模型首选和市场首选一致（' + cells[0].s + '）'
+              : '模型首选 ' + (modelTop || '—') + '，市场首选 ' +
+                (cells[0] ? cells[0].s : '—') + '——不一致') + '</div></div>';
+      return out;
+    } catch (e) { return ''; }
+  }
+
   // 三个格子：有性价比 / 最可能 / 历史最常（详情页版）
   h += (function () {
     try {
@@ -917,7 +961,8 @@ function verdictCard(r, meta) {
         '<b style="color:#4A5A6A">三个格子（同档 ' + pack.n + ' 场，方向' + RN + '）</b>' +
         line1('有性价比', cost) + line1('最可能', likely) + line1('历史最常', common) +
         '<div style="color:#8A95A3;font-size:12px;padding-top:3px">' +
-        '有性价比＝赔率高但同档占比 2~10%；最可能＝模型给得最高；历史最常＝同档出现最多。</div></div>';
+        '有性价比＝赔率高但同档占比 2~10%；最可能＝模型给得最高；历史最常＝同档出现最多。</div>' +
+        _mktScore(CUR, likely ? likely.s : '') + '</div>';
     } catch (e) { return ''; }
   })();
 
@@ -1101,6 +1146,65 @@ function verdictCard(r, meta) {
 
 
     })();
+
+  // 让胜赔率位置：通俗标注（用户自己的经验区间 1.8-2.2）
+  h += (function () {
+    try {
+      var hh2 = null;
+      var j2 = ((CUR && CUR.meta) || {}).jc || {};
+      var hd2 = j2.hhad || ((CUR.m && CUR.m.raw && CUR.m.raw.hhad) || {});
+      if (hd2 && hd2.h) hh2 = hd2;
+      if (!hh2 || !(parseFloat(hh2.h) > 1)) return '';
+      var ow = parseFloat(hh2.h);
+      if (!isFinite(ow)) return '';
+      var ln2 = parseFloat(hh2.goalLine);
+      if (!isFinite(ln2)) ln2 = line;
+      if (Math.abs(Math.abs(ln2) - 1) > 1e-6) return '';
+      var isHomeGive = ln2 < 0;
+      var inBand = ow >= 1.80 && ow <= 2.20;
+      var col, title, body, hist;
+      if (inBand) {
+        col = '#1F6B4A';
+        title = '熟悉的位置';
+        hist = isHomeGive
+          ? '历史 733 场：命中 47.3%　期望 0.947'
+          : '历史 711 场：命中 49.6%　期望 0.977';
+        body = isHomeGive
+          ? '主队让一球，要赢 2 球以上才算中。' +
+            '这类历史期望 0.95，是「亏得最少」的位置，但最容易卡在「只赢 1 球」。'
+          : '主队受让一球，只要不输就算中（赢或平都算）。' +
+            '这类历史期望 0.98，是所有位置里最接近不亏的。';
+      } else if (ow < 1.80) {
+        col = '#B0503A';
+        title = '太便宜';
+        hist = isHomeGive
+          ? '历史 176 场（1.5-1.8）：期望 0.804'
+          : '历史 1,715 场（1.2-1.8）：期望 0.91';
+        body = '赔率压得太低，市场已经把它算得很准，' +
+          '抽水吃掉的比例更大。历史期望只有 0.80~0.91，比中间那档差。';
+      } else {
+        col = '#B0503A';
+        title = '太冷';
+        hist = isHomeGive
+          ? '历史 986 场（2.2-2.8）：期望 0.873'
+          : '历史 502 场（2.2-2.8）：期望 0.949';
+        body = '赔率偏高，说明这类结果不常发生。' +
+          '虽然赔得多，但命中率掉得更快，历史期望 0.87~0.95。';
+      }
+      return '<div style="margin-top:9px;padding:9px 11px;background:' +
+        (inBand ? '#EEF6F1' : '#FDF2EF') +
+        ';border:1px solid ' + (inBand ? '#CBE3D6' : '#F0D5CE') +
+        ';border-radius:9px;font-size:12.5px;line-height:1.75">' +
+        '<span style="display:inline-block;padding:1px 7px;border-radius:5px;' +
+        'background:' + col + ';color:#fff;font-size:11.5px;margin-right:6px">' +
+        title + '</span>' +
+        '<b>让胜 ' + ow.toFixed(2) + '（' + (isHomeGive ? '-1' : '+1') +
+        ' 盘）</b>' +
+        '<div style="color:#4A5A6A;padding-top:2px">' + body + '</div>' +
+        '<div style="color:#8A95A3;font-size:12px">' + hist +
+        '　｜　你定的区间是 1.80 ~ 2.20</div></div>';
+    } catch (e) { return ''; }
+  })();
 
   h += (function () {
     try {

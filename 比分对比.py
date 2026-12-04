@@ -19,8 +19,17 @@ import os
 import urllib.request
 from collections import defaultdict
 
+RANK = {"AM": 0, "MID": 1, "PM": 2}
+
+
+def _rk(r):
+    return RANK.get(str(r.get("时段", "")).strip(), -1)
+
+
 import numpy as np
 import importlib.util
+
+import 赛果
 
 spec = importlib.util.spec_from_file_location("m", "预测.py")
 M = importlib.util.module_from_spec(spec)
@@ -55,7 +64,7 @@ def load_snapshots():
     for r in rows:
         k = (r.get("业务日", ""), r.get("编号", ""))
         cur = best.get(k)
-        if cur is None or (r.get("时段") == "PM" and cur.get("时段") != "PM"):
+        if cur is None or _rk(r) >= _rk(cur):
             best[k] = r
     return list(best.values())
 
@@ -88,22 +97,8 @@ def model_probs(row):
 
 
 def fetch_results(dates):
-    got = {}
-    for d in sorted(dates):
-        try:
-            u = API.format(a=d, b=d)
-            j = json.loads(urllib.request.urlopen(
-                urllib.request.Request(u, headers=H), timeout=30)
-                .read().decode("utf-8", "ignore"))
-        except Exception as e:
-            print(f"  {d} 拉赛果失败 {str(e)[:60]}")
-            continue
-        for m in j["value"].get("matchResult") or []:
-            full = str(m.get("sectionsNo999") or "").replace(":", "-")
-            if "-" not in full:
-                continue
-            got[(m.get("homeTeam", ""), m.get("awayTeam", ""))] = full
-    return got
+    """改用 赛果.py（捷报优先，海外也能通）"""
+    return 赛果.index(dates)
 
 
 def norm(s):
@@ -125,12 +120,11 @@ def main():
         return
     dates = {r.get("业务日", "")[:10] for r in rows}
     print(f"快照 {len(rows)} 场，日期 {sorted(dates)}")
-    res = fetch_results(dates)
-    idx = {norm(h) + "|" + norm(w): v for (h, w), v in res.items()}
+    idx = fetch_results(dates)
 
     recs = []
     for r in rows:
-        full = idx.get(norm(r.get("主队")) + "|" + norm(r.get("客队")))
+        full = 赛果.find(idx, r.get("主队"), r.get("客队"))
         if not full:
             continue
         act = full.replace("-", ":")

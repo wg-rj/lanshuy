@@ -104,7 +104,14 @@ def grab():
 
 def main():
     now = datetime.now(CST)
-    slot = "AM" if now.hour < 14 else "PM"
+    # 按抓取时刻分三段：AM（开盘，13 点前）/ MID（中间点，13-19 点）/ PM（收盘，19 点后）
+    # 这样即使 Actions 延迟一两个小时，也不会把「开盘」错标成「收盘」
+    if now.hour < 13:
+        slot = "AM"
+    elif now.hour < 19:
+        slot = "MID"
+    else:
+        slot = "PM"
     stamp = now.strftime("%Y-%m-%d %H:%M")
     day = now.strftime("%Y-%m-%d")
 

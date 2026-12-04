@@ -11,6 +11,15 @@ import json
 import os
 import urllib.request
 
+RANK = {"AM": 0, "MID": 1, "PM": 2}
+
+
+def _rk(r):
+    return RANK.get(str(r.get("时段", "")).strip(), -1)
+
+
+import 赛果
+
 OUT = "让胜监测.csv"
 SRC = "赔率历史.csv"
 API = ("https://webapi.sporttery.cn/gateway/uniform/football/"
@@ -46,7 +55,7 @@ def main():
     best = {}
     for r in rows:
         k = (r.get("业务日", ""), r.get("编号", ""))
-        if k not in best or (r.get("时段") == "PM" and best[k].get("时段") != "PM"):
+        if k not in best or _rk(r) >= _rk(best[k]):
             best[k] = r
 
     picks = []
@@ -64,19 +73,7 @@ def main():
         return
 
     dates = {r.get("业务日", "")[:10] for r in picks}
-    pool = {}
-    for day in sorted(dates):
-        try:
-            j = json.loads(urllib.request.urlopen(urllib.request.Request(
-                API.format(a=day, b=day), headers=H), timeout=30)
-                .read().decode("utf-8", "ignore"))
-        except Exception as e:
-            print(f"  {day} 拉赛果失败 {str(e)[:60]}")
-            continue
-        for m in j["value"].get("matchResult") or []:
-            full = str(m.get("sectionsNo999") or "").replace(":", "-")
-            if "-" in full:
-                pool[norm(m.get("homeTeam")) + "|" + norm(m.get("awayTeam"))] = full
+    pool_idx = 赛果.index(dates)
 
     old = []
     if os.path.exists(OUT):
@@ -90,7 +87,7 @@ def main():
         k = (r.get("业务日", "")[:10], r.get("编号", ""))
         if k in have:
             continue
-        full = pool.get(norm(r.get("主队")) + "|" + norm(r.get("客队")))
+        full = 赛果.find(pool_idx, r.get("主队"), r.get("客队"))
         o = fnum(r.get("让胜"))
         rec = {"日期": k[0], "编号": k[1], "主队": r.get("主队", ""),
                "客队": r.get("客队", ""), "让球线": "+1", "让胜赔率": r.get("让胜", ""),

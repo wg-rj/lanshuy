@@ -16,7 +16,30 @@ KH_COLS = ["抓取时间", "业务日", "编号", "主队", "客队", "变化时
            "主", "平", "客", "返还率", "凯利主", "凯利平", "凯利客"]
 
 
+def refresh_today():
+    """凯利今日.json 不是今天的，就先跑一次抓赔率，保证 App 有最新快照"""
+    import datetime as dt
+    import json
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime(
+        "%Y-%m-%d")
+    try:
+        j = json.load(open("凯利今日.json", encoding="utf-8"))
+        if j.get("date") == today:
+            return
+    except Exception:
+        pass
+    try:
+        import 抓赔率
+        print("凯利今日.json 不是今天的，先刷一次快照")
+        抓赔率.main()
+    except SystemExit:
+        pass
+    except Exception as e:
+        print("刷快照失败：", type(e).__name__, str(e)[:80])
+
+
 def main():
+    refresh_today()
     if not os.path.exists(ODDS):
         print("没有 赔率历史.csv")
         return

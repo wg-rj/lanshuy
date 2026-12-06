@@ -28,6 +28,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 先刷一次快照（失败了也不影响后面）
+        continue-on-error: true
+        run: python 抓赔率.py || true
+
       - name: 补收盘凯利
         run: |
           for i in 1 2 3; do

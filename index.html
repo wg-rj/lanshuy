@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v161</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v162</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2432,70 +2432,91 @@ function _coralTable(rows) {
 }
 
 function loadCoral(home, away) {
-  const box = document.getElementById('coralBox');
+  var box = null;
+  try { box = document.getElementById('coralBox'); } catch (e) {}
   if (!box) return;
-  const draw = function (rows, tag) {
-    try { _draw(rows, tag); } catch (e) {
-      try { box.innerHTML = '<div style="color:#B0503A">凯利表渲染出错：' +
-        (e && e.message ? e.message : e) + '</div>'; } catch (e2) {}
-    }
+  var log = [];
+  var timer = null;
+  var put = function (html) { try { box.innerHTML = html; } catch (e) {} };
+  var head = function (tag) {
+    return '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">' +
+      'Coral 凯利变化' + (tag ? ' <span style="font-weight:400;color:#8A95A3;' +
+      'font-size:11px">' + tag + '</span>' : '') + '</div>';
   };
-  const _draw = function (rows, tag) {
-    box.innerHTML =
-      '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">Coral 凯利变化' +
-      (tag ? ' <span style="font-weight:400;color:#8A95A3;font-size:11px">' +
-        tag + '</span>' : '') + '</div>' + _coralTable(rows);
+  var diag = function (msg, color) {
+    put(head('') + '<div style="color:' + (color || '#B0503A') + '">' + msg +
+      '</div><div style="font-size:11px;color:#8A95A3;line-height:1.6">' +
+      log.join('<br>') + '</div>');
   };
-  const name = encodeURIComponent('凯利今日.json');
-  const SRC = [
-    'https://wg-rj.github.io/lanshuy/' + name,
-    'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/' + name,
-    'https://raw.githubusercontent.com/wg-rj/lanshuy/main/' + name
-  ];
-  const trySrc = function (i) {
-    if (i >= SRC.length) return Promise.reject(new Error('三个源都打不开'));
-    return fetchTO(SRC[i] + '?t=' + Date.now(), 6000, { cache: 'no-store' })
-      .then(function (r) { return r.text(); })
-      .then(function (t) {
-        if (!t || t.length < 20) throw new Error('空');
-        t = String(t).replace(/^\uFEFF/, '').replace(/^\s+/, '');
-        return JSON.parse(t);
-      })
-      .catch(function () { return trySrc(i + 1); });
+  var show = function (tag) {
+    return function (rows) {
+      if (timer) { clearTimeout(timer); timer = null; }
+      try { put(head(tag) + _coralTable(rows)); }
+      catch (e) {
+        diag('渲染出错：' + (e && e.message ? e.message : e));
+      }
+    };
   };
-  let settled = false;
-  const done = function (rows, tag) { settled = true; draw(rows, tag); };
-  setTimeout(function () {
+  timer = setTimeout(function () {
     try {
       if (String(box.innerHTML).indexOf('读取中') >= 0) {
-        done([], '读取超时，稍后重点一次');
+        diag('读取超时（12 秒没结果）');
       }
     } catch (e) {}
   }, 12000);
-  const p = CORAL_TODAY ? Promise.resolve(CORAL_TODAY) : trySrc(0);
-  p.then(function (j) {
-    CORAL_TODAY = j;
-    const data = (j && j.data) || {};
-    let best = -1, hit = null;
-    for (const k in data) {
-      const v = data[k];
-      const s = _coralScore(home, v.h) + _coralScore(away, v.a);
-      if (s > best) { best = s; hit = v; }
-    }
-    if (!hit || best < 1.2) { done([], '今日快照里没有这场'); return; }
-    done(hit.rows || [], '快照 ' + (j.updated || ''));
-    if (hit.mid) {
-      fetchTO(CORAL_API + '/?mid=' + hit.mid, 7000, { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (live) {
-          if (live && live.ok && live.rows && live.rows.length) {
-            done(live.rows, '实时 ' + (live.updated || ''));
-          }
-        })
-        .catch(function () {});
-    }
-  }).catch(function () { done([], '读不到凯利数据'); });
+
+  var name = encodeURIComponent('凯利今日.json');
+  var SRC = [
+    ['github.io', 'https://wg-rj.github.io/lanshuy/' + name],
+    ['jsDelivr', 'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/' + name],
+    ['raw', 'https://raw.githubusercontent.com/wg-rj/lanshuy/main/' + name]
+  ];
+  var step = function (i) {
+    if (i >= SRC.length) { diag('三个源都读不到'); return; }
+    log.push('试源 ' + (i + 1) + '：' + SRC[i][0]);
+    fetchTO(SRC[i][1] + '?t=' + Date.now(), 6000, { cache: 'no-store' })
+      .then(function (r) {
+        if (r && r.ok === false) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (t) {
+        log.push('  长度 ' + (t ? t.length : 0));
+        if (!t || t.length < 20) throw new Error('内容为空');
+        t = String(t).replace(/^\uFEFF/, '').replace(/^\s+/, '');
+        return JSON.parse(t);
+      })
+      .then(function (j) {
+        CORAL_TODAY = j;
+        var data = (j && j.data) || {};
+        var best = -1, hit = null;
+        for (var k in data) {
+          var v = data[k];
+          var sc = _coralScore(home, v.h) + _coralScore(away, v.a);
+          if (sc > best) { best = sc; hit = v; }
+        }
+        log.push('  匹配度 ' + best.toFixed(2));
+        if (!hit || best < 1.2) { diag('今日快照里没有这场', '#8A95A3'); return; }
+        show('快照 ' + (j.updated || ''))(hit.rows || []);
+        if (hit.mid) {
+          fetchTO(CORAL_API + '/?mid=' + hit.mid, 7000, { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (live) {
+              if (live && live.ok && live.rows && live.rows.length) {
+                show('实时 ' + (live.updated || ''))(live.rows);
+              }
+            })
+            .catch(function (e) { log.push('  实时接口失败 ' + (e && e.message ? e.message : e)); });
+        }
+      })
+      .catch(function (e) {
+        log.push('  失败 ' + (e && e.message ? e.message : e));
+        step(i + 1);
+      });
+  };
+  try { step(0); }
+  catch (e) { diag('脚本出错：' + (e && e.message ? e.message : e)); }
 }
+
 
 /* ============ 带超时的 fetch（手机网络差时防止永久卡住） ============ */
 function fetchTO(url, ms, opt) {

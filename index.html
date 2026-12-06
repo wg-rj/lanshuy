@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v164</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v165</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2373,17 +2373,30 @@ function render(r,meta){
         if (sc > best) { best = sc; hit = v; }
       }
       if (!hit || best < 1.2 || !hit.mid) { return; }
-      fetchTO(CORAL_API + '/?mid=' + hit.mid, 7000, { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
+      fetchTO(CORAL_API + '/?mid=' + hit.mid, 15000, { cache: 'no-store' })
+        .then(function (r) {
+          if (r && r.ok === false) { throw new Error('HTTP ' + r.status); }
+          return r.json();
+        })
         .then(function (live) {
-          if (!(live && live.ok && live.rows && live.rows.length)) { return; }
           var box = document.getElementById('coralBox');
           if (!box) { return; }
+          if (!(live && live.ok && live.rows && live.rows.length)) {
+            box.innerHTML += '<div style="font-size:11px;color:#B0503A;margin-top:4px">' +
+              '实时接口返回异常：' + JSON.stringify(live).slice(0, 120) + '</div>';
+            return;
+          }
           box.innerHTML = '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">' +
             'Coral 凯利变化 <span style="font-weight:400;color:#8A95A3;font-size:11px">实时 ' +
             (live.updated || '') + '</span></div>' + _coralTable(live.rows);
         })
-        .catch(function () {});
+        .catch(function (e) {
+          var box = document.getElementById('coralBox');
+          if (box) {
+            box.innerHTML += '<div style="font-size:11px;color:#B0503A;margin-top:4px">' +
+              '实时接口失败：' + (e && e.message ? e.message : e) + '</div>';
+          }
+        });
     } catch (e) {}
   })();
   document.getElementById('keep').onclick=()=>{

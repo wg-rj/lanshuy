@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v159</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v160</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2442,13 +2442,13 @@ function loadCoral(home, away) {
   };
   const name = encodeURIComponent('凯利今日.json');
   const SRC = [
+    'https://wg-rj.github.io/lanshuy/' + name,
     'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/' + name,
-    'https://raw.githubusercontent.com/wg-rj/lanshuy/main/' + name,
-    'https://wg-rj.github.io/lanshuy/' + name
+    'https://raw.githubusercontent.com/wg-rj/lanshuy/main/' + name
   ];
   const trySrc = function (i) {
     if (i >= SRC.length) return Promise.reject(new Error('三个源都打不开'));
-    return fetchTO(SRC[i] + '?t=' + Date.now(), 10000, { cache: 'no-store' })
+    return fetchTO(SRC[i] + '?t=' + Date.now(), 6000, { cache: 'no-store' })
       .then(function (r) { return r.text(); })
       .then(function (t) {
         if (!t || t.length < 20) throw new Error('空');
@@ -2456,6 +2456,11 @@ function loadCoral(home, away) {
       })
       .catch(function () { return trySrc(i + 1); });
   };
+  let settled = false;
+  const done = function (rows, tag) { settled = true; draw(rows, tag); };
+  setTimeout(function () {
+    if (!settled) done([], '读取超时，稍后重点一次');
+  }, 14000);
   const p = CORAL_TODAY ? Promise.resolve(CORAL_TODAY) : trySrc(0);
   p.then(function (j) {
     CORAL_TODAY = j;
@@ -2466,19 +2471,19 @@ function loadCoral(home, away) {
       const s = _coralScore(home, v.h) + _coralScore(away, v.a);
       if (s > best) { best = s; hit = v; }
     }
-    if (!hit || best < 1.2) { draw([], '今日快照里没有这场'); return; }
-    draw(hit.rows || [], '快照 ' + (j.updated || ''));
+    if (!hit || best < 1.2) { done([], '今日快照里没有这场'); return; }
+    done(hit.rows || [], '快照 ' + (j.updated || ''));
     if (hit.mid) {
       fetchTO(CORAL_API + '/?mid=' + hit.mid, 7000, { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (live) {
           if (live && live.ok && live.rows && live.rows.length) {
-            draw(live.rows, '实时 ' + (live.updated || ''));
+            done(live.rows, '实时 ' + (live.updated || ''));
           }
         })
         .catch(function () {});
     }
-  }).catch(function () { draw([], '读不到凯利数据'); });
+  }).catch(function () { done([], '读不到凯利数据'); });
 }
 
 /* ============ 带超时的 fetch（手机网络差时防止永久卡住） ============ */
@@ -4597,16 +4602,16 @@ function renderFun() {
   if (FUN_ROWS === null) {
     box.innerHTML = '<div class="card"><div class="tip">正在读赔率快照…</div></div>';
     var FUN_SRC = [
+      'https://wg-rj.github.io/lanshuy/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv',
       'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv',
-      'https://raw.githubusercontent.com/wg-rj/lanshuy/main/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv',
-      'https://wg-rj.github.io/lanshuy/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv'
+      'https://raw.githubusercontent.com/wg-rj/lanshuy/main/%E8%B5%94%E7%8E%87%E5%8E%86%E5%8F%B2.csv'
     ];
     var trySrc = function (i) {
       if (i >= FUN_SRC.length) {
         throw new Error('三个源都打不开（jsDelivr / raw / github.io）');
       }
       var u = FUN_SRC[i] + (i === 0 ? '?t=' + Date.now() : '?v=' + Date.now());
-      return fetchTO(u, 12000, { cache: 'no-store' })
+      return fetchTO(u, 7000, { cache: 'no-store' })
         .then(function (r) {
           if (!r || (r.ok === false)) throw new Error('源 ' + (i + 1) + ' 失败');
           return r.text();

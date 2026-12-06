@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v165</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v166</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2361,44 +2361,7 @@ function render(r,meta){
     _coralHTML(meta.home, meta.away) + '</div>';
   h+=`<button class="go" id="keep" style="background:#2E7D32">存进台账</button>`;
   document.getElementById('out').innerHTML=h;
-  (function () {
-    // 快照已经同步渲染出来了；这里只尝试用阿里云接口拿实时数据替换
-    try {
-      var raw = window._CORAL_JSON;
-      var data = (raw && raw.data) || {};
-      var best = -1, hit = null;
-      for (var k in data) {
-        var v = data[k];
-        var sc = _coralScore(meta.home, v.h) + _coralScore(meta.away, v.a);
-        if (sc > best) { best = sc; hit = v; }
-      }
-      if (!hit || best < 1.2 || !hit.mid) { return; }
-      fetchTO(CORAL_API + '/?mid=' + hit.mid, 15000, { cache: 'no-store' })
-        .then(function (r) {
-          if (r && r.ok === false) { throw new Error('HTTP ' + r.status); }
-          return r.json();
-        })
-        .then(function (live) {
-          var box = document.getElementById('coralBox');
-          if (!box) { return; }
-          if (!(live && live.ok && live.rows && live.rows.length)) {
-            box.innerHTML += '<div style="font-size:11px;color:#B0503A;margin-top:4px">' +
-              '实时接口返回异常：' + JSON.stringify(live).slice(0, 120) + '</div>';
-            return;
-          }
-          box.innerHTML = '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">' +
-            'Coral 凯利变化 <span style="font-weight:400;color:#8A95A3;font-size:11px">实时 ' +
-            (live.updated || '') + '</span></div>' + _coralTable(live.rows);
-        })
-        .catch(function (e) {
-          var box = document.getElementById('coralBox');
-          if (box) {
-            box.innerHTML += '<div style="font-size:11px;color:#B0503A;margin-top:4px">' +
-              '实时接口失败：' + (e && e.message ? e.message : e) + '</div>';
-          }
-        });
-    } catch (e) {}
-  })();
+
   document.getElementById('keep').onclick=()=>{
     const led=load();
     led.push({id:Date.now(),date:meta.date,home:meta.home,away:meta.away,odds:meta.eu,
@@ -2471,6 +2434,7 @@ function _coralTable(rows) {
 
 function _coralHTML(home, away) {
   try {
+    window._CUR_META = { home: home, away: away };
     var j = window._CORAL_JSON;
     if (!j) {
       return '<div style="color:#B0503A">凯利数据还没加载好（' +
@@ -2487,6 +2451,12 @@ function _coralHTML(home, away) {
     if (!hit || best < 1.2) {
       return '<div style="color:#8A95A3">今日快照里没有这场</div>';
     }
+    var live = (window._CORAL_LIVE || {})[hit.mid];
+    if (live && live.rows && live.rows.length) {
+      return '<div style="font-size:11px;color:#8A95A3;margin-bottom:4px">实时 ' +
+        (window._CORAL_LIVE_AT || '') + '　共 ' + live.rows.length +
+        ' 次变动</div>' + _coralTable(live.rows);
+    }
     return '<div style="font-size:11px;color:#8A95A3;margin-bottom:4px">快照 ' +
       (j.updated || '') + '　共 ' + ((hit.rows || []).length) + ' 次变动</div>' +
       _coralTable(hit.rows || []);
@@ -2494,6 +2464,40 @@ function _coralHTML(home, away) {
     return '<div style="color:#B0503A">凯利表出错：' +
       (e && e.message ? e.message : e) + '</div>';
   }
+}
+
+function _coralLiveFetch() {
+  try {
+    var j = window._CORAL_JSON;
+    var data = (j && j.data) || {};
+    var ids = [];
+    for (var k in data) {
+      if (data[k] && data[k].mid) { ids.push(data[k].mid); }
+    }
+    if (!ids.length) { return; }
+    if (ids.length > 38) { ids = ids.slice(0, 38); }
+    fetchTO(CORAL_API + '/?mids=' + ids.join(','), 18000, { cache: 'no-store' })
+      .then(function (r) {
+        if (r && r.ok === false) { throw new Error('HTTP ' + r.status); }
+        return r.json();
+      })
+      .then(function (live) {
+        if (!(live && live.ok && live.data)) { throw new Error('返回异常'); }
+        window._CORAL_LIVE = live.data;
+        window._CORAL_LIVE_AT = live.updated || '';
+        var box = document.getElementById('coralBox');
+        if (box && window._CUR_META) {
+          var html = _coralHTML(window._CUR_META.home, window._CUR_META.away);
+          if (html.indexOf('实时') === 0) {
+            box.innerHTML = '<div style="font-weight:600;color:#4A5A6A;' +
+              'margin-bottom:5px">Coral 凯利变化</div>' + html;
+          }
+        }
+      })
+      .catch(function (e) {
+        window._CORAL_LIVE_ERR = (e && e.message ? e.message : '失败');
+      });
+  } catch (e) {}
 }
 
 function _coralBoot() {
@@ -2518,6 +2522,7 @@ function _coralBoot() {
         t = String(t).replace(/^\uFEFF/, '').replace(/^\s+/, '');
         window._CORAL_JSON = JSON.parse(t);
         window._CORAL_ERR = '';
+        _coralLiveFetch();
       })
       .catch(function (e) {
         window._CORAL_ERR = (e && e.message ? e.message : '读不到');

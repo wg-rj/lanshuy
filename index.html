@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v158</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v159</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2355,8 +2355,12 @@ function render(r,meta){
   <b>为什么没改</b>：这三条都不改变「报哪一项」，只是显示的数字偏一点；
   动半场分配会牵动全库所有档位，风险大于收益。
   </span></div></div>`;
+  h+='<div id="coralBox" style="margin:10px 0;padding:9px 11px;background:#F7F9FC;' +
+    'border:1px solid #E4EAF2;border-radius:9px;font-size:12.5px;line-height:1.7">' +
+    '<div style="color:#8A95A3">Coral 凯利变化：读取中…</div></div>';
   h+=`<button class="go" id="keep" style="background:#2E7D32">存进台账</button>`;
   document.getElementById('out').innerHTML=h;
+  try { loadCoral(meta.home, meta.away); } catch (e) {}
   document.getElementById('keep').onclick=()=>{
     const led=load();
     led.push({id:Date.now(),date:meta.date,home:meta.home,away:meta.away,odds:meta.eu,
@@ -2375,6 +2379,107 @@ function render(r,meta){
 }
 
 
+
+/* ============ Coral 凯利变化 ============ */
+const CORAL_API = 'https://coral-kelly-uapbvhellh.cn-hangzhou.fcapp.run';
+let CORAL_TODAY = null;
+
+function _coralNm(s) {
+  return String(s || '').replace(/[（(].*?[)）]/g, '').replace(/\s/g, '').trim();
+}
+
+function _coralScore(a, b) {
+  const x = _coralNm(a), y = _coralNm(b);
+  if (!x || !y) return 0;
+  if (x === y) return 2;
+  if (x.indexOf(y) >= 0 || y.indexOf(x) >= 0) return 1.5;
+  let same = 0;
+  for (let i = 0; i < y.length; i++) if (x.indexOf(y[i]) >= 0) same++;
+  return same / Math.max(x.length, y.length);
+}
+
+function _coralTable(rows) {
+  if (!rows || !rows.length) {
+    return '<div style="color:#B0503A;padding:4px 0">Coral 未开盘</div>';
+  }
+  let t = '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+    '<table style="width:100%;border-collapse:collapse;font-size:12px;' +
+    'font-variant-numeric:tabular-nums">' +
+    '<tr style="color:#8A95A3;font-size:11.5px">' +
+    '<th style="padding:3px 2px;text-align:right;font-weight:500">主</th>' +
+    '<th style="padding:3px 2px;text-align:right;font-weight:500">平</th>' +
+    '<th style="padding:3px 2px;text-align:right;font-weight:500">客</th>' +
+    '<th style="padding:3px 4px;text-align:right;font-weight:500">返还</th>' +
+    '<th style="padding:3px 2px;text-align:center;font-weight:500">凯利</th>' +
+    '<th style="padding:3px 2px;text-align:right;font-weight:500">时间</th></tr>';
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const f = function (v) {
+      const n = parseFloat(v);
+      return isFinite(n) ? n.toFixed(2) : '—';
+    };
+    t += '<tr style="border-top:1px solid #EEF2F7">' +
+      '<td style="padding:3px 2px;text-align:right">' + f(r.oh) + '</td>' +
+      '<td style="padding:3px 2px;text-align:right">' + f(r.od) + '</td>' +
+      '<td style="padding:3px 2px;text-align:right">' + f(r.oa) + '</td>' +
+      '<td style="padding:3px 4px;text-align:right;color:#7A8797">' + f(r.ret) + '</td>' +
+      '<td style="padding:3px 2px;text-align:center;color:#0E6B66">' +
+      f(r.kh) + ' ' + f(r.kd) + ' ' + f(r.ka) + '</td>' +
+      '<td style="padding:3px 2px;text-align:right;color:#8A95A3;font-size:11px">' +
+      (r.t || '') + '</td></tr>';
+  }
+  return t + '</table></div>';
+}
+
+function loadCoral(home, away) {
+  const box = document.getElementById('coralBox');
+  if (!box) return;
+  const draw = function (rows, tag) {
+    box.innerHTML =
+      '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">Coral 凯利变化' +
+      (tag ? ' <span style="font-weight:400;color:#8A95A3;font-size:11px">' +
+        tag + '</span>' : '') + '</div>' + _coralTable(rows);
+  };
+  const name = encodeURIComponent('凯利今日.json');
+  const SRC = [
+    'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/' + name,
+    'https://raw.githubusercontent.com/wg-rj/lanshuy/main/' + name,
+    'https://wg-rj.github.io/lanshuy/' + name
+  ];
+  const trySrc = function (i) {
+    if (i >= SRC.length) return Promise.reject(new Error('三个源都打不开'));
+    return fetchTO(SRC[i] + '?t=' + Date.now(), 10000, { cache: 'no-store' })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        if (!t || t.length < 20) throw new Error('空');
+        return JSON.parse(t);
+      })
+      .catch(function () { return trySrc(i + 1); });
+  };
+  const p = CORAL_TODAY ? Promise.resolve(CORAL_TODAY) : trySrc(0);
+  p.then(function (j) {
+    CORAL_TODAY = j;
+    const data = (j && j.data) || {};
+    let best = -1, hit = null;
+    for (const k in data) {
+      const v = data[k];
+      const s = _coralScore(home, v.h) + _coralScore(away, v.a);
+      if (s > best) { best = s; hit = v; }
+    }
+    if (!hit || best < 1.2) { draw([], '今日快照里没有这场'); return; }
+    draw(hit.rows || [], '快照 ' + (j.updated || ''));
+    if (hit.mid) {
+      fetchTO(CORAL_API + '/?mid=' + hit.mid, 7000, { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (live) {
+          if (live && live.ok && live.rows && live.rows.length) {
+            draw(live.rows, '实时 ' + (live.updated || ''));
+          }
+        })
+        .catch(function () {});
+    }
+  }).catch(function () { draw([], '读不到凯利数据'); });
+}
 
 /* ============ 带超时的 fetch（手机网络差时防止永久卡住） ============ */
 function fetchTO(url, ms, opt) {

@@ -331,6 +331,35 @@ def main():
                 for x in keep + new_kh:
                     w2.writerow({c: x.get(c, "") for c in KH_COLS})
             print(f"   凯利 {len(new_kh)} 条（累计 {len(keep)+len(new_kh)}）")
+
+            # 给 App 用的当天快照（只存当天的，文件很小）
+            today = {}
+            for n, hs in kh.items():
+                row0 = next((r for r in rows if r.get("编号") == n), None)
+                if row0 is None:
+                    continue
+                rs = sorted(hs, key=lambda x: str(x.get("time")), reverse=True)
+                today[n] = {
+                    "h": row0.get("主队", ""), "a": row0.get("客队", ""),
+                    "lg": row0.get("联赛", ""), "mid": midmap.get(n, ""),
+                    "rows": [{"t": x.get("time"), "oh": x.get("h"),
+                              "od": x.get("d"), "oa": x.get("a"),
+                              "ret": x.get("ret"), "kh": x.get("kh"),
+                              "kd": x.get("kd"), "ka": x.get("ka")}
+                             for x in rs],
+                }
+            try:
+                oldj = json.load(open("凯利今日.json", encoding="utf-8"))
+                if oldj.get("date") == day:
+                    oldj.get("data", {}).update(today)
+                    today = oldj["data"]
+            except Exception:
+                pass
+            json.dump({"date": day, "updated": stamp, "n": len(today),
+                       "data": today},
+                      open("凯利今日.json", "w", encoding="utf-8"),
+                      ensure_ascii=False, separators=(",", ":"))
+            print(f"   凯利今日.json：{len(today)} 场")
     except Exception as e:
         print("   欧赔/凯利抓取失败：", type(e).__name__, str(e)[:80])
         for r in rows:

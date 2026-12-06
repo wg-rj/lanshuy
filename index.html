@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v162</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v164</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2357,10 +2357,35 @@ function render(r,meta){
   </span></div></div>`;
   h+='<div id="coralBox" style="margin:10px 0;padding:9px 11px;background:#F7F9FC;' +
     'border:1px solid #E4EAF2;border-radius:9px;font-size:12.5px;line-height:1.7">' +
-    '<div style="color:#8A95A3">Coral 凯利变化：读取中…</div></div>';
+    '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">Coral 凯利变化</div>' +
+    _coralHTML(meta.home, meta.away) + '</div>';
   h+=`<button class="go" id="keep" style="background:#2E7D32">存进台账</button>`;
   document.getElementById('out').innerHTML=h;
-  try { loadCoral(meta.home, meta.away); } catch (e) {}
+  (function () {
+    // 快照已经同步渲染出来了；这里只尝试用阿里云接口拿实时数据替换
+    try {
+      var raw = window._CORAL_JSON;
+      var data = (raw && raw.data) || {};
+      var best = -1, hit = null;
+      for (var k in data) {
+        var v = data[k];
+        var sc = _coralScore(meta.home, v.h) + _coralScore(meta.away, v.a);
+        if (sc > best) { best = sc; hit = v; }
+      }
+      if (!hit || best < 1.2 || !hit.mid) { return; }
+      fetchTO(CORAL_API + '/?mid=' + hit.mid, 7000, { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (live) {
+          if (!(live && live.ok && live.rows && live.rows.length)) { return; }
+          var box = document.getElementById('coralBox');
+          if (!box) { return; }
+          box.innerHTML = '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">' +
+            'Coral 凯利变化 <span style="font-weight:400;color:#8A95A3;font-size:11px">实时 ' +
+            (live.updated || '') + '</span></div>' + _coralTable(live.rows);
+        })
+        .catch(function () {});
+    } catch (e) {}
+  })();
   document.getElementById('keep').onclick=()=>{
     const led=load();
     led.push({id:Date.now(),date:meta.date,home:meta.home,away:meta.away,odds:meta.eu,
@@ -2430,6 +2455,65 @@ function _coralTable(rows) {
   }
   return t + '</table></div>';
 }
+
+function _coralHTML(home, away) {
+  try {
+    var j = window._CORAL_JSON;
+    if (!j) {
+      return '<div style="color:#B0503A">凯利数据还没加载好（' +
+        (window._CORAL_ERR || '首次打开需要联网一次') +
+        '）——关掉重开 App 试一次</div>';
+    }
+    var data = (j && j.data) || {};
+    var best = -1, hit = null;
+    for (var k in data) {
+      var v = data[k];
+      var sc = _coralScore(home, v.h) + _coralScore(away, v.a);
+      if (sc > best) { best = sc; hit = v; }
+    }
+    if (!hit || best < 1.2) {
+      return '<div style="color:#8A95A3">今日快照里没有这场</div>';
+    }
+    return '<div style="font-size:11px;color:#8A95A3;margin-bottom:4px">快照 ' +
+      (j.updated || '') + '　共 ' + ((hit.rows || []).length) + ' 次变动</div>' +
+      _coralTable(hit.rows || []);
+  } catch (e) {
+    return '<div style="color:#B0503A">凯利表出错：' +
+      (e && e.message ? e.message : e) + '</div>';
+  }
+}
+
+function _coralBoot() {
+  var name = encodeURIComponent('凯利今日.json');
+  var SRC = [
+    'https://wg-rj.github.io/lanshuy/' + name,
+    'https://cdn.jsdelivr.net/gh/wg-rj/lanshuy@main/' + name,
+    'https://raw.githubusercontent.com/wg-rj/lanshuy/main/' + name
+  ];
+  var step = function (i) {
+    if (i >= SRC.length) {
+      window._CORAL_ERR = '三个源都打不开';
+      return;
+    }
+    fetchTO(SRC[i] + '?t=' + Date.now(), 8000, { cache: 'no-store' })
+      .then(function (r) {
+        if (r && r.ok === false) { throw new Error('HTTP ' + r.status); }
+        return r.text();
+      })
+      .then(function (t) {
+        if (!t || t.length < 20) { throw new Error('内容为空'); }
+        t = String(t).replace(/^\uFEFF/, '').replace(/^\s+/, '');
+        window._CORAL_JSON = JSON.parse(t);
+        window._CORAL_ERR = '';
+      })
+      .catch(function (e) {
+        window._CORAL_ERR = (e && e.message ? e.message : '读不到');
+        step(i + 1);
+      });
+  };
+  step(0);
+}
+try { _coralBoot(); } catch (e) { window._CORAL_ERR = String(e && e.message); }
 
 function loadCoral(home, away) {
   var box = null;

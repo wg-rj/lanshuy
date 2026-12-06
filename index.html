@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v160</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v161</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2435,6 +2435,12 @@ function loadCoral(home, away) {
   const box = document.getElementById('coralBox');
   if (!box) return;
   const draw = function (rows, tag) {
+    try { _draw(rows, tag); } catch (e) {
+      try { box.innerHTML = '<div style="color:#B0503A">凯利表渲染出错：' +
+        (e && e.message ? e.message : e) + '</div>'; } catch (e2) {}
+    }
+  };
+  const _draw = function (rows, tag) {
     box.innerHTML =
       '<div style="font-weight:600;color:#4A5A6A;margin-bottom:5px">Coral 凯利变化' +
       (tag ? ' <span style="font-weight:400;color:#8A95A3;font-size:11px">' +
@@ -2452,6 +2458,7 @@ function loadCoral(home, away) {
       .then(function (r) { return r.text(); })
       .then(function (t) {
         if (!t || t.length < 20) throw new Error('空');
+        t = String(t).replace(/^\uFEFF/, '').replace(/^\s+/, '');
         return JSON.parse(t);
       })
       .catch(function () { return trySrc(i + 1); });
@@ -2459,8 +2466,12 @@ function loadCoral(home, away) {
   let settled = false;
   const done = function (rows, tag) { settled = true; draw(rows, tag); };
   setTimeout(function () {
-    if (!settled) done([], '读取超时，稍后重点一次');
-  }, 14000);
+    try {
+      if (String(box.innerHTML).indexOf('读取中') >= 0) {
+        done([], '读取超时，稍后重点一次');
+      }
+    } catch (e) {}
+  }, 12000);
   const p = CORAL_TODAY ? Promise.resolve(CORAL_TODAY) : trySrc(0);
   p.then(function (j) {
     CORAL_TODAY = j;

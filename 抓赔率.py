@@ -212,8 +212,14 @@ def grab():
                     o = float(v)
                 except (TypeError, ValueError):
                     continue
-                if o > 1 and len(k) == 6:
+                if o <= 1:
+                    continue
+                if len(k) == 6:
                     crs[f"{int(k[1:3])}:{int(k[4:6])}"] = o
+                elif k in ("s1sa", "s1sd", "s1sh"):
+                    # 胜其他 / 平其他 / 负其他
+                    crs[{"s1sa": "胜其他", "s1sd": "平其他",
+                         "s1sh": "负其他"}[k]] = o
 
             ttg = {}
             for k, v in (m.get("ttg") or {}).items():

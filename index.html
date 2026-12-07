@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v166</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v168</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -1638,12 +1638,125 @@ function plainCard(r, meta){
   return h;
 }
 
+/* 好区间：历史上「亏得最少」的赔率位置 */
+function _bandOf(odds, bands) {
+  var hit = [];
+  for (var i = 0; i < odds.length; i++) {
+    var x = parseFloat(odds[i]);
+    if (!isFinite(x)) { continue; }
+    for (var j = 0; j < bands.length; j++) {
+      if (x >= bands[j][0] && x < bands[j][1]) { hit.push({ i: i, o: x }); break; }
+    }
+  }
+  return hit;
+}
+
+function _bandBanner(meta) {
+  try {
+    var G1 = [[1.0, 1.3], [2.0, 2.5]];
+    var B1 = [[1.4, 1.8], [7.0, 99]];
+    var G2 = [[1.6, 2.0], [2.0, 2.5]];
+    var B2 = [[2.5, 3.2], [4.5, 7.0]];
+    var N1 = ['主胜', '平', '客胜'];
+    var N2 = ['让胜', '让平', '让负'];
+    var RATE = { 1: '92.5%', 2: '91.4%' };
+    var lines = [];
+    function scan(name, arr, gb, bb, names, tag) {
+      if (!arr) { return; }
+      for (var i = 0; i < arr.length; i++) {
+        var x = parseFloat(arr[i]);
+        if (!isFinite(x)) { continue; }
+        var good = false, bad = false;
+        for (var j = 0; j < gb.length; j++) {
+          if (x >= gb[j][0] && x < gb[j][1]) { good = true; }
+        }
+        for (var k2 = 0; k2 < bb.length; k2++) {
+          if (x >= bb[k2][0] && x < bb[k2][1]) { bad = true; }
+        }
+        if (good) {
+          lines.push(['g', name + '　' + names[i] + ' ' + x.toFixed(2) +
+            '　可以买（这档历史 ' + RATE[tag] + '）']);
+        } else if (bad) {
+          lines.push(['b', name + '　' + names[i] + ' ' + x.toFixed(2) +
+            '　偏弱，别当主注']);
+        }
+      }
+    }
+    var eu = (meta && meta.eu) || null;
+    if (eu && eu.length === 3) { scan('胜平负', eu, G1, B1, N1, 1); }
+    var hh = (meta && meta.jc && meta.jc.hhad) || null;
+    if (hh && hh.h && hh.d && hh.a) {
+      scan('让球', [hh.h, hh.d, hh.a], G2, B2, N2, 2);
+    }
+    if (!lines.length) { return ''; }
+    var s = '<div style="margin:8px 0;padding:10px 13px;background:#FCF8F6;' +
+      'border:2px solid #C0504D;border-radius:11px">' +
+      '<div style="font-weight:700;color:#B03A2E;font-size:15px;margin-bottom:5px">' +
+      '赔率位置</div>';
+    for (var m2 = 0; m2 < lines.length; m2++) {
+      var g = lines[m2][0] === 'g';
+      s += '<div style="font-size:13.5px;line-height:1.85;color:' +
+        (g ? '#C0504D' : '#8A95A3') + '">' +
+        (g ? '<b>★ </b>' : '⚠️ ') + lines[m2][1] + '</div>';
+    }
+    s += '<div style="font-size:11.5px;color:#9AA6B2;margin-top:5px;line-height:1.6">' +
+      '★ 只是「抽水最轻的位置」，不代表会赢；⚠️ 那档历史上亏得更多。</div></div>';
+    return s;
+  } catch (e) { return ''; }
+}
+
+function _bandBannerOld(meta) {
+  try {
+    var G1 = [[1.0, 1.3], [2.0, 2.5]];
+    var G2 = [[1.6, 2.0], [2.0, 2.5]];
+    var N1 = ['主胜', '平', '客胜'];
+    var N2 = ['让胜', '让平', '让负'];
+    var rows = [];
+    var eu = (meta && meta.eu) || null;
+    if (eu && eu.length === 3) {
+      var a = _bandOf(eu, G1);
+      if (a.length === 1) {
+        rows.push(['胜平负', N1[a[0].i] + ' ' + a[0].o.toFixed(2), 0.925]);
+      } else if (a.length > 1) {
+        rows.push(['胜平负', a.length + ' 档都在好区间，不唯一', 0]);
+      }
+    }
+    var hh = (meta && meta.jc && meta.jc.hhad) || null;
+    if (hh && hh.h && hh.d && hh.a) {
+      var b = _bandOf([hh.h, hh.d, hh.a], G2);
+      if (b.length === 1) {
+        rows.push(['让球', N2[b[0].i] + ' ' + b[0].o.toFixed(2), 0.914]);
+      } else if (b.length > 1) {
+        rows.push(['让球', b.length + ' 档都在好区间，不唯一', 0]);
+      }
+    }
+    if (!rows.length) { return ''; }
+    var s = '<div style="margin:8px 0;padding:11px 13px;background:#EEF6F1;' +
+      'border:2px solid #2E7D32;border-radius:11px">' +
+      '<div style="font-weight:700;color:#1F6B4A;font-size:15px;margin-bottom:6px">' +
+      '★ 好区间</div>';
+    for (var k = 0; k < rows.length; k++) {
+      var good = rows[k][2] > 0;
+      s += '<div style="font-size:14px;line-height:1.9;color:' +
+        (good ? '#1F6B4A' : '#B0503A') + '">' +
+        '<b>' + rows[k][0] + '</b>　' + rows[k][1] +
+        (good ? '　<span style="font-weight:700">← 只有这一档在好区间</span>' : '') +
+        '</div>';
+    }
+    s += '<div style="font-size:12px;color:#7A8797;margin-top:4px;line-height:1.6">' +
+      '历史上这一档亏得最少（胜平负约 92.5%、让球约 91.4%）。' +
+      '不代表会赢，只代表抽水最轻。</div></div>';
+    return s;
+  } catch (e) { return ''; }
+}
+
 function render(r,meta){
   const P=r.p,names=['主胜','平','客胜'];
   const maxi=P.indexOf(Math.max(...P));
   const LG=(STATS&&STATS.ledger)||null;
   const lgT = LG && LG.tiers && LG.tiers[r.tier] ? LG.tiers[r.tier] : null;
   let h = '';
+  try { h += _bandBanner(meta); } catch (e) {}
   // 本场信号：把「验证过的强信号」单独提到最上面
   (function () {
     const sigs = [];
@@ -3799,6 +3912,21 @@ function renderRecent(m) {
   };
   h += line(m.h + '（近5场）', fh);
   h += line(m.a + '（近5场）', fa);
+  // 进球差 → 半全场提示（1,390 场「市场推主胜」实证）
+  try {
+    if (fh && fa) {
+      var diff = fh.gf - fa.gf;
+      var tip, pct;
+      if (diff >= 0.8) { tip = '胜胜'; pct = '36%'; }
+      else if (diff >= 0.2) { tip = '胜胜（平胜也有 19%）'; pct = '32%'; }
+      else if (diff >= -0.2) { tip = '胜胜'; pct = '32%'; }
+      else { tip = '胜胜 / 平平 各 23%'; pct = '23%'; }
+      h += '<div class="tip" style="margin-top:4px;line-height:1.75">' +
+        '<b>进球差 ' + (diff >= 0 ? '+' : '') + diff.toFixed(1) + '</b>' +
+        '　→ 半全场「' + tip + '」' +
+        '（这类历史 ' + pct + '，全库 1,390 场实测）</div>';
+    }
+  } catch (e) {}
   if (hh) {
     h += '<div class="rs" style="margin-top:6px"><span class="who">交锋</span>' +
       '<span class="rec">' + hh.n + ' 次　' + m.h + ' ' + hh.w + '胜' + hh.d + '平' + hh.l + '负</span>' +

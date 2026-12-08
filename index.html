@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v168</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v170</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -354,7 +354,7 @@ header .sub{font-size:14.5px}
 
 <div class="page on" id="pred">
   <div class="card" id="glanceCard" style="display:none">
-    <div class="title"><span>今日速览</span><span class="tip" id="glanceTip"></span></div>
+    <div class="title"><span>一键速览</span><span class="tip" id="glanceTip"></span></div>
     <div id="glanceBody"></div>
   </div>
   <div class="card">
@@ -1651,6 +1651,23 @@ function _bandOf(odds, bands) {
   return hit;
 }
 
+function _bandBody(lines) {
+  var s = '<div style="margin:8px 0;padding:10px 13px;background:#FCF8F6;' +
+    'border:2px solid #C0504D;border-radius:11px">' +
+    '<div style="font-weight:700;color:#B03A2E;font-size:15px;margin-bottom:5px">' +
+    '赔率位置</div>';
+  var RATE = { 1: '92.5%', 2: '91.4%' };
+  for (var i = 0; i < lines.length; i++) {
+    var g = lines[i][0] === 'g';
+    s += '<div style="font-size:13.5px;line-height:1.85;color:' +
+      (g ? '#C0504D' : '#8A95A3') + '">' +
+      (g ? '<b>★ </b>' : '⚠️ ') + lines[i][1] + '</div>';
+  }
+  s += '<div style="font-size:11.5px;color:#9AA6B2;margin-top:5px;line-height:1.6">' +
+    '★ 只是「抽水最轻的位置」，不代表会赢；⚠️ 那档历史上亏得更多。</div></div>';
+  return s;
+}
+
 function _bandBanner(meta) {
   try {
     var G1 = [[1.0, 1.3], [2.0, 2.5]];
@@ -1688,7 +1705,35 @@ function _bandBanner(meta) {
     if (hh && hh.h && hh.d && hh.a) {
       scan('让球', [hh.h, hh.d, hh.a], G2, B2, N2, 2);
     }
-    if (!lines.length) { return ''; }
+    // ⚡ 客队大热（431/541 型，且 +1 盘）
+    var hot = '';
+    try {
+      var eu2 = (meta && meta.eu) || null;
+      var hh2 = (meta && meta.jc && meta.jc.hhad) || null;
+      if (eu2 && eu2.length === 3 && hh2 && hh2.h) {
+        var dg = function (x) {
+          var v = parseFloat(x);
+          return !(v > 0) ? '?' : (v >= 10 ? 'X' : String(Math.floor(v)));
+        };
+        var pat = dg(eu2[0]) + dg(eu2[1]) + dg(eu2[2]);
+        var line2 = (hh2.goalLine === undefined || hh2.goalLine === '')
+          ? null : parseFloat(hh2.goalLine);
+        if ((pat === '431' || pat === '541') && line2 === 1) {
+          var o2 = parseFloat(hh2.h);
+          hot = '<div style="margin:8px 0;padding:10px 13px;background:#FFF6EC;' +
+            'border:2px solid #E08A2E;border-radius:11px">' +
+            '<div style="font-weight:700;color:#B56410;font-size:15px">' +
+            '⚡ 客队大热（' + pat + ' 型）</div>' +
+            '<div style="font-size:13.5px;color:#8A5A1F;line-height:1.85;margin-top:3px">' +
+            '这类型买 <b>让球 让胜 ' + (isFinite(o2) ? o2.toFixed(2) : '') +
+            '</b>（主队不败）<br>' +
+            '历史 333 场：命中 49.2%，期望 <b>0.99</b><br>' +
+            '<span style="color:#B0503A">别买客胜——期望只有 0.81</span></div></div>';
+        }
+      }
+    } catch (e) {}
+    if (!lines.length && !hot) { return ''; }
+    if (hot) { return hot + (lines.length ? _bandBody(lines) : ''); }
     var s = '<div style="margin:8px 0;padding:10px 13px;background:#FCF8F6;' +
       'border:2px solid #C0504D;border-radius:11px">' +
       '<div style="font-weight:700;color:#B03A2E;font-size:15px;margin-bottom:5px">' +
@@ -3825,36 +3870,113 @@ function LSset(k, v) {
   try { localStorage.setItem(k, v); return true; } catch (e) { __MEM[k] = v; return false; }
 }
 
-/* ============ 今日速览 ============ */
+/* ============ 一键速览 ============ */
+function _patOf(eu) {
+  var dg = function (x) {
+    var v = parseFloat(x);
+    return !(v > 0) ? '?' : (v >= 10 ? 'X' : String(Math.floor(v)));
+  };
+  return dg(eu[0]) + dg(eu[1]) + dg(eu[2]);
+}
+
 function renderGlance() {
   const card = document.getElementById('glanceCard');
   const box = document.getElementById('glanceBody');
   if (!card || !box) return;
+  const G1 = [[1.0, 1.3], [2.0, 2.5]];
+  const G2 = [[1.6, 2.0], [2.0, 2.5]];
+  const N1 = ['主胜', '平', '客胜'];
+  const N2 = ['让胜', '让平', '让负'];
   const all = [];
   for (const m of ODDS) {
     if (m.st !== 'Selling' || !m.eu) continue;
-    try { all.push({ m: m, r: predict(m.eu) }); } catch (e) {}
+    let r;
+    try { r = predict(m.eu); } catch (e) { continue; }
+    const hh = (m.raw || {}).hhad || {};
+    const hv = [parseFloat(hh.h), parseFloat(hh.d), parseFloat(hh.a)];
+    const line = (hh.goalLine === undefined || hh.goalLine === '')
+      ? null : parseFloat(hh.goalLine);
+    const pat = _patOf(m.eu);
+    let rec = null;
+    let tag = '·';
+    if ((pat === '431' || pat === '541') && line === 1 && hv[0] > 1) {
+      rec = { d: '让球 让胜', o: hv[0], why: pat + ' 型 · 期望 0.99' };
+      tag = '⚡';
+    }
+    if (!rec) {
+      const a1 = [];
+      for (let i = 0; i < 3; i++) {
+        for (const b of G1) { if (m.eu[i] >= b[0] && m.eu[i] < b[1]) { a1.push(i); break; } }
+      }
+      const a2 = [];
+      for (let i = 0; i < 3; i++) {
+        if (!(hv[i] > 1)) continue;
+        for (const b of G2) { if (hv[i] >= b[0] && hv[i] < b[1]) { a2.push(i); break; } }
+      }
+      if (a1.length === 1) {
+        rec = { d: '胜平负 ' + N1[a1[0]], o: m.eu[a1[0]], why: '好区间 · 92.5%' };
+        tag = '★';
+      } else if (a2.length === 1) {
+        rec = { d: '让球 ' + N2[a2[0]], o: hv[a2[0]], why: '好区间 · 91.4%' };
+        tag = '★';
+      } else if (hv[0] >= 1.8 && hv[0] <= 2.2) {
+        rec = { d: '让球 让胜', o: hv[0], why: '让胜 1.8-2.2 档' };
+        tag = '★';
+      }
+    }
+    const t = r.tg || [];
+    const over3 = (t[3] || 0) + (t[4] || 0) + (t[5] || 0) + (t[6] || 0) + (t[7] || 0);
+    all.push({ m: m, r: r, rec: rec, tag: tag, over3: over3 });
   }
   if (!all.length) { card.style.display = 'none'; return; }
-  const ok = all.filter(x => x.r.maxP >= 0.60).sort((a, b) => b.r.maxP - a.r.maxP);
-  const top = ok.slice(0, 3);
+  const rank = { '⚡': 0, '★': 1, '·': 2 };
+  all.sort(function (a, b) {
+    if (rank[a.tag] !== rank[b.tag]) return rank[a.tag] - rank[b.tag];
+    return b.r.maxP - a.r.maxP;
+  });
   let h = '';
-  if (top.length) {
-    for (const x of top) {
-      h += '<div class="gl"><span class="k">' + x.m.h + ' vs ' + x.m.a +
-         '<br><s style="font-size:10.5px;color:#94A1B2;text-decoration:none">' +
-         _mLbl(x.m) + '</s></span>' +
-           '<span class="v">' + x.r.pick + '<em>' + (x.r.maxP * 100).toFixed(1) + '%</em></span></div>';
+  for (const x of all) {
+    const grey = x.tag === '·';
+    const c1 = grey ? '#B6C0CB' : '#B03A2E';
+    const c2 = grey ? '#C3CBD4' : '#4A5A6A';
+    h += '<div style="padding:8px 0;border-bottom:1px dashed #EEF2F7">' +
+      '<div style="font-size:13px;color:' + (grey ? '#A9B2BC' : '#1F2D3D') +
+      ';font-weight:600">' +
+      x.tag + ' ' + (x.m.num ? x.m.num + ' ' : '') + x.m.h + ' vs ' + x.m.a +
+      '</div>';
+    if (x.rec) {
+      h += '<div style="font-size:13.5px;color:' + c1 + ';line-height:1.75">' +
+        '买 <b>' + x.rec.d + ' ' + (isFinite(x.rec.o) ? x.rec.o.toFixed(2) : '') +
+        '</b>　<span style="font-size:11.5px;color:#8A95A3">（' +
+        x.rec.why + '）</span></div>';
+    } else {
+      h += '<div style="font-size:12.5px;color:#A9B2BC;line-height:1.75">' +
+        '没有好位置，方向只有 ' + (x.r.maxP * 100).toFixed(0) + '%，不建议</div>';
     }
-  } else {
-    h = '<div class="tip">今天没有把握度 ≥60% 的场次，建议只看不买。</div>';
+    const gp = x.over3 >= 0.60 ? ('三球以上 ' + Math.round(x.over3 * 100) + '%')
+      : (x.over3 < 0.50 ? ('两球及以下 ' + Math.round((1 - x.over3) * 100) + '%')
+        : ('中性 ' + Math.round(x.over3 * 100) + '%'));
+    h += '<div style="font-size:11.5px;color:' + c2 + ';line-height:1.7">' +
+      '进球 ' + gp + '　半全场 ' + SERIES[x.r.hfFirst] + ' ' +
+      Math.round(x.r.hfP * 100) + '%</div>';
+    const sc = (x.r.top3 && x.r.top3[0]) ? x.r.top3[0] : null;
+    const HIST = { '主胜': ['1-0', '20.9%'], '平': ['1-1', '45.8%'],
+                   '客胜': ['1-2', '23.8%'] };
+    const hs = HIST[x.r.pick] || null;
+    h += '<div style="font-size:10.5px;color:#B6C0CB;line-height:1.65">' +
+      '└ 比分 ' +
+      (sc ? String(sc[1]).replace(':', '-') + ' ' +
+        (Math.round(sc[0] * 1000) / 10) + '%（模型）' : '') +
+      (hs ? '　·　' + hs[0] + ' ' + hs[1] + '（历史）' : '') +
+      '</div></div>';
   }
   const t = document.getElementById('glanceTip');
-  if (t) t.textContent = '共 ' + all.length + ' 场 · 达标 ' + ok.length + ' 场';
+  const nh = all.filter(function (x) { return x.tag === '⚡'; }).length;
+  const ns = all.filter(function (x) { return x.tag === '★'; }).length;
+  if (t) t.textContent = '共 ' + all.length + ' 场 · ⚡' + nh + ' 场 · ★' + ns + ' 场';
   box.innerHTML = h;
   card.style.display = '';
 }
-
 
 /* ============ 近期状态（交锋 + 近5场） ============ */
 function statRecent(list, teamIsHome) {

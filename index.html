@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v170</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v171</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -1668,6 +1668,24 @@ function _bandBody(lines) {
   return s;
 }
 
+function _hcRisk(meta) {
+  try {
+    var hh = (meta && meta.jc && meta.jc.hhad) || null;
+    if (!hh || !hh.h) { return ''; }
+    var ln = (hh.goalLine === undefined || hh.goalLine === '')
+      ? null : parseFloat(hh.goalLine);
+    var oWin = parseFloat(hh.h);
+    if (ln === null || !(ln < 0) || !(oWin >= 2.0 && oWin <= 4.2)) {
+      return '';
+    }
+    return '<div style="margin:8px 0;padding:9px 12px;background:#FDF2F2;' +
+      'border:1px solid #E5A6A0;border-radius:9px;font-size:12.5px;' +
+      'line-height:1.7;color:#A33A31">' +
+      '⚠️ <b>负盘让胜是高风险档</b>（要强队赢 2 球以上）<br>' +
+      '台账 59 场只命中 <b>35.6%</b>，另三组 45~54%。别当主注。</div>';
+  } catch (e) { return ''; }
+}
+
 function _bandBanner(meta) {
   try {
     var G1 = [[1.0, 1.3], [2.0, 2.5]];
@@ -1802,6 +1820,7 @@ function render(r,meta){
   const lgT = LG && LG.tiers && LG.tiers[r.tier] ? LG.tiers[r.tier] : null;
   let h = '';
   try { h += _bandBanner(meta); } catch (e) {}
+  try { h += _hcRisk(meta); } catch (e) {}
   // 本场信号：把「验证过的强信号」单独提到最上面
   (function () {
     const sigs = [];

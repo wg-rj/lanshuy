@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v171</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v173</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -2006,6 +2006,50 @@ function render(r,meta){
       <div style="font-size:21px;font-weight:700">${pct(tgUnder)}</div>
       <div style="font-size:12px;margin-top:2px">2 球及以下</div></div>
   </div>
+  ${(function(){
+    // 逐球数：0~7+（全库实际：6.8/16.1/22.9/22.7/15.4/9.2/4.3/2.6）
+    try {
+      const T = r.tg || [];
+      let best = 0, bi = 0;
+      for (let i = 0; i < 8; i++) {
+        if ((T[i] || 0) > best) { best = T[i]; bi = i; }
+      }
+      let s2 = '<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #E4EAF2">' +
+        '<div style="font-size:11.5px;color:#8A95A3;margin-bottom:4px">' +
+        '逐球数（单格最高只有 2 成多，看区间更实用）</div>' +
+        '<div style="display:flex;gap:4px">';
+      for (let i = 0; i < 8; i++) {
+        const v = T[i] || 0;
+        const on = (i === bi);
+        s2 += '<div style="flex:1;text-align:center;padding:4px 0;border-radius:6px;' +
+          'background:' + (on ? '#2E7D32' : '#F2F5F9') + ';color:' +
+          (on ? '#fff' : '#7A8797') + '">' +
+          '<div style="font-size:10px">' + (i === 7 ? '7+' : i) + '</div>' +
+          '<div style="font-size:11px;font-weight:600">' +
+          Math.round(v * 100) + '</div></div>';
+      }
+      s2 += '</div>';
+      // 最可能的两格 + 极低概率提示
+      let order = [];
+      for (let i = 0; i < 8; i++) { order.push([i, T[i] || 0]); }
+      order.sort(function (a, b) { return b[1] - a[1]; });
+      const two = order.slice(0, 2).sum ? 0 : (order[0][1] + order[1][1]);
+      s2 += '<div style="font-size:12px;color:#4A5A6A;margin-top:5px">' +
+        '最可能：<b>' + (order[0][0] === 7 ? '7+' : order[0][0]) + ' 球 ' +
+        Math.round(order[0][1] * 100) + '%</b>　其次 ' +
+        (order[1][0] === 7 ? '7+' : order[1][0]) + ' 球 ' +
+        Math.round(order[1][1] * 100) + '%' +
+        '　<span style="color:#8A95A3">两格合计 ' +
+        Math.round(two * 100) + '%</span></div>';
+      if ((T[0] || 0) >= 0.10) {
+        s2 += '<div style="font-size:12px;color:#B56410;margin-top:3px">' +
+          '⚠ 0 球概率 ' + Math.round((T[0] || 0) * 100) +
+          '%（全库 6.8%）——这场偏闷</div>';
+      }
+      s2 += '</div>';
+      return s2;
+    } catch (e) { return ''; }
+  })()}
   ${(function(){
     const t = tgOver;
     if (t >= 0.5) {
@@ -3982,6 +4026,30 @@ function renderGlance() {
     const HIST = { '主胜': ['1-0', '20.9%'], '平': ['1-1', '45.8%'],
                    '客胜': ['1-2', '23.8%'] };
     const hs = HIST[x.r.pick] || null;
+    // 进球提示：只有满足条件才显示
+    try {
+      const T2 = x.r.tg || [];
+      let b1 = 0, i1 = 0;
+      for (let q = 0; q < 8; q++) {
+        if ((T2[q] || 0) > b1) { b1 = T2[q]; i1 = q; }
+      }
+      let b2 = 0, i2 = 0;
+      for (let q = 0; q < 8; q++) {
+        if (q === i1) continue;
+        if ((T2[q] || 0) > b2) { b2 = T2[q]; i2 = q; }
+      }
+      const two = b1 + b2;
+      if ((T2[0] || 0) >= 0.10) {
+        h += '<div style="font-size:11px;color:#B56410;line-height:1.6">' +
+          '⚠ 0 球 ' + Math.round((T2[0] || 0) * 100) +
+          '%（全库 6.8%）——偏闷，别当大球买</div>';
+      } else if (two >= 0.45) {
+        const lb = function (q) { return q === 7 ? '7+' : q; };
+        h += '<div style="font-size:11px;color:#7A8797;line-height:1.6">' +
+          '进球集中在 ' + lb(i1) + ' / ' + lb(i2) + ' 球（合计 ' +
+          Math.round(two * 100) + '%）</div>';
+      }
+    } catch (e) {}
     h += '<div style="font-size:10.5px;color:#B6C0CB;line-height:1.65">' +
       '└ 比分 ' +
       (sc ? String(sc[1]).replace(':', '-') + ' ' +

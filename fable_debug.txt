@@ -5,18 +5,19 @@ model = anthropic/claude-fable-5.2
 pwd = /home/runner/work/lanshuy/lanshuy
 今日预测.json 存在 = yes
 === 脚本输出 ===
-今日 7 场（云端更新 2026-12-10 07:48）
+今日 8 场（云端更新 2026-12-11 10:13）
 Fable HTTP 402 {"error":{"message":"Insufficient credits. This account never purchased credits. Make sure your key is on the correct account or org, and if so, purchase more at https://openrouter.ai/settings/credits","code":402,"metadata":{"limit_source":"openrouter_credits","remedy_hint":"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance."}}}
 
 编号      对阵                    我的         概率　Fable     F概率　F比分   
 ----------------------------------------------------------------------------
-周四004   阿尔克马 vs 格风暴           主胜      69.5%　—        0.0%　—     
-周四008   勒沃库森 vs 贝西克塔          主胜      67.6%　—        0.0%　—     
-周四002   比亚韦 vs 水晶宫            客胜      58.7%　—        0.0%　—     
-周四006   AC米兰 vs 桑德兰           主胜      56.1%　—        0.0%　—     
-周四007   里昂 vs 圣吉联合            主胜      40.9%　—        0.0%　—     
-周四001   马赛 vs 塞尔塔             主胜      40.1%　—        0.0%　—     
-周四003   安德莱 vs 霍芬海姆           客胜      39.1%　—        0.0%　—     
+周五006   欧塞尔 vs 图卢兹            客胜      53.0%　—        0.0%　—     
+周五003   马格德堡 vs 纽伦堡           主胜      50.6%　—        0.0%　—     
+周五008   埃尔切 vs 塞维利亚           客胜      50.4%　—        0.0%　—     
+周五005   乌迪内斯 vs 弗洛西诺          客胜      46.5%　—        0.0%　—     
+周五002   珀斯 vs 墨尔本城            客胜      44.2%　—        0.0%　—     
+周五004   汉堡 vs 沙尔克04           主胜      43.1%　—        0.0%　—     
+周五001   阿德莱德 vs 麦克阿瑟          主胜      39.7%　—        0.0%　—     
+周五007   博尔顿 vs 雷克斯            客胜      37.0%　—        0.0%　—     
 
-写入 台账_Fable.csv（7 场）
+写入 台账_Fable.csv（8 场）
 退出码 = 0

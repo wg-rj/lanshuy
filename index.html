@@ -342,7 +342,7 @@ header .sub{font-size:14.5px}
 <body>
 <header>
   <h1>澜枢</h1>
-  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v173</b></div>
+  <div class="sub">Dixon-Coles 泊松 · 只吃赔率 · 离线可用 · <b style="color:#7FD1C8">v174</b></div>
 </header>
 <div class="tabs">
   <button class="on" data-t="pred">预测</button>
@@ -6326,7 +6326,7 @@ function renderOdds(data){
   const box=document.getElementById('oddsList'), tm=document.getElementById('oddsTime');
   const sell=(data.list||[]).filter(m=>m.st==='Selling' && !isStale(m,4));
   ODDS=sell;
-  if(!sell.length){box.textContent='当前没有在售场次';tm.textContent='';return;}
+  if(!sell.length){box.innerHTML='<div style="padding:14px;text-align:center;color:#7A8797">'+'当前没有在售场次（接口可能超时或还没开盘）<br>'+'<button onclick="pullOdds(true)" style="margin-top:10px;padding:9px 22px;border:0;border-radius:8px;background:#0E6B66;color:#fff;font-size:14px;">重新拉取</button></div>';tm.textContent='';return;}
   renderGlance();
   box.innerHTML=sell.map((m,i)=>
     `<div class="sc" onclick="pickOdds(${i})"><span>${m.num} ${m.lg}<br><b>${m.h} vs ${m.a}</b></span>
@@ -6372,7 +6372,7 @@ async function fetchEuro() {
     }
   } catch (e) {}
   try {
-    const r = await fetchTO(EURO_API, 9000, { cache: 'no-store' });
+    const r = await fetchTO(EURO_API + '&_=' + Date.now(), 20000, { cache: 'no-store' });
     const d = await r.json();
     if (d && d.euro && typeof d.euro === 'object') {
       LSset('eurocache', JSON.stringify({ t: Date.now(), d: d.euro }));
@@ -6388,7 +6388,7 @@ async function pullOdds(force){
   if(!force && cacheFresh(c)){ renderOdds(c); return; }   // 缓存还新 → 不联网
   btn.disabled=true; btn.textContent='拉取中…';
   try{
-    const r=await fetchTO(API, 15000, {cache:'no-store'});
+    const r=await fetchTO(API + '&_=' + Date.now(), 32000, {cache:'no-store'});
     const d=await r.json();
     const list=[];
     for(const day of ((d.value||{}).matchInfoList||[]))

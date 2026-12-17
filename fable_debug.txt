@@ -5,14 +5,23 @@ model = anthropic/claude-fable-5.2
 pwd = /home/runner/work/lanshuy/lanshuy
 今日预测.json 存在 = yes
 === 脚本输出 ===
-今日 3 场（云端更新 2026-12-17 03:14）
+今日 12 场（云端更新 2026-12-17 23:31）
 Fable HTTP 402 {"error":{"message":"Insufficient credits. This account never purchased credits. Make sure your key is on the correct account or org, and if so, purchase more at https://openrouter.ai/settings/credits","code":402,"metadata":{"limit_source":"openrouter_credits","remedy_hint":"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance."}}}
 
 编号      对阵                    我的         概率　Fable     F概率　F比分   
 ----------------------------------------------------------------------------
-周三006   那不勒斯 vs 佛罗伦萨          主胜      63.5%　—        0.0%　—     
-周三005   利物浦 vs 伯恩茅斯           主胜      50.5%　—        0.0%　—     
-周三004   水晶宫 vs 桑德兰            主胜      45.7%　—        0.0%　—     
+周五006   拜仁 vs 不来梅             主胜      71.4%　—        0.0%　—     
+周四003   中日德兰 vs 斯海杜克          主胜      66.9%　—        0.0%　—     
+周四008   阿贾克斯 vs 赫塔费           主胜      65.1%　—        0.0%　—     
+周五008   温哥华 vs 新英格兰           主胜      64.7%　—        0.0%　—     
+周五001   悉尼FC vs 珀斯            主胜      57.4%　—        0.0%　—     
+周五005   格拉夫 vs 赫拉克勒           客胜      56.3%　—        0.0%　—     
+周五003   纽伦堡 vs 奥斯纳            主胜      53.3%　—        0.0%　—     
+周四007   根特 vs 布兰              主胜      50.3%　—        0.0%　—     
+周五007   西布罗姆 vs 谢菲联           主胜      50.0%　—        0.0%　—     
+周四001   贝红星 vs 特拉布宗           主胜      48.6%　—        0.0%　—     
+周五004   弗洛西诺 vs 拉齐奥           客胜      45.1%　—        0.0%　—     
+周五002   尼斯 vs 图卢兹             主胜      44.9%　—        0.0%　—     
 
-写入 台账_Fable.csv（3 场）
+写入 台账_Fable.csv（12 场）
 退出码 = 0

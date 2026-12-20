@@ -1,0 +1,40 @@
+{
+  "schema": "V21_STAGE26_FORWARD_MONITOR_V1",
+  "rule_id": "USER_HOME_PLUS1_HEURISTIC_V1",
+  "registered_at": "2026-12-20T11:44:50Z",
+  "config_sha256": "1a2421cc819825efd044134d2e41a5d61f0e94f860b860519caf9b965217c412",
+  "target": "竞彩让球胜平负让胜",
+  "snapshot_policy": {
+    "required_capture_timing": "T-60",
+    "tolerance_minutes": 5,
+    "capture_must_precede_kickoff": true,
+    "one_locked_snapshot_per_match": true
+  },
+  "counts": {
+    "eligible_post_registration_matches": 0,
+    "triggered_matches": 0,
+    "triggered_settled_matches": 0,
+    "triggered_unsettled_matches": 0,
+    "excluded_rows": 0,
+    "settlement_date_clusters": 0
+  },
+  "metrics_on_triggered_settled": {
+    "hit_rate": null,
+    "flat_stake_roi": null,
+    "net_units": 0,
+    "mean_market_fair_probability": null,
+    "hit_rate_minus_market_probability": null,
+    "market_binary_brier": null
+  },
+  "records": [],
+  "excluded_rows": [],
+  "limitations": [
+    "仅对预注册之后开球且符合快照闸门的比赛计入正式前瞻样本。",
+    "每场只接受一条锁定快照；不得挑选赛后更有利的快照替换。",
+    "市场基准为同一快照下竞彩让球胜平负三项赔率倒数归一化概率，不等同于独立模型预测。",
+    "目前不计算显著性结论；小样本的命中率、ROI及市场差值高度不稳定。",
+    "ROI为固定1单位理论平注，未计税费、限额、滑点、拒单和真实可成交性。",
+    "必须核验供应商、盘口符号、赔率来源及赛果；本工具不能证明外部数据真实。",
+    "只做监测与研究，不输出投注建议。"
+  ]
+}

@@ -1,0 +1,58 @@
+name: V2.1 前瞻台账自动锁定
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    # 跟着 抓竞彩赔率快照（odds.yml 在 :05 / :45 抓）后面跑
+    - cron: "15 1-13 * * *"
+    - cron: "55 13 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v21-forward
+  cancel-in-progress: false
+
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 装依赖
+        run: pip install pandas numpy openpyxl
+
+      - name: 跑 V2.1 前瞻台账
+        run: python v21_forward.py
+
+      - name: 提交
+        run: |
+          git config user.name  "lanshu-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "没有变化"
+          else
+            git commit -m "V2.1 前瞻台账 $(date -u '+%Y-%m-%d %H:%M') UTC"
+            for i in 1 2 3; do
+              if git pull --rebase --autostash && git push; then break; fi
+              sleep 10
+            done
+          fi
+
+      - name: 打印状态
+        if: always()
+        run: |
+          echo "===== 台账 ====="
+          if [ -f v21_forward_ledger.jsonl ]; then wc -l v21_forward_ledger.jsonl; else echo "还没有台账"; fi
+          if [ -f v21_eval.json ]; then head -30 v21_eval.json; fi

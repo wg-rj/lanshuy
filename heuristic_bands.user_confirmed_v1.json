@@ -1,0 +1,19 @@
+{
+  "rule_id": "USER_HOME_PLUS1_HEURISTIC_V1",
+  "registered_at": "2026-12-20T11:44:50Z",
+  "target": "HOME_WIN",
+  "market_definition": {
+    "handicap_line": 1.0,
+    "handicap_line_convention": "home_team_perspective_positive_means_home_team_receives_goals",
+    "settlement_market": "竞彩让球胜平负",
+    "target_label": "让胜"
+  },
+  "bands": {
+    "home_win_1x2": {"min": 3.99, "max": 4.40},
+    "draw_1x2": {"min": 3.99, "max": 4.40},
+    "handicap_home_win": {"min": 1.99, "max": 2.30}
+  },
+  "bounds_inclusive": true,
+  "user_confirmation": "用户确认：主胜赔率3.99-4.40，平局赔率3.99-4.40，让胜赔率1.99-2.30；主队受让+1；区间边界包含。",
+  "note": "规则只用于独立研究评估，不自动形成投注建议。预注册时间为本配置实际生成时的UTC时间。"
+}

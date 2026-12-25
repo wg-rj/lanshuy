@@ -5,17 +5,24 @@ model = anthropic/claude-fable-5.2
 pwd = /home/runner/work/lanshuy/lanshuy
 今日预测.json 存在 = yes
 === 脚本输出 ===
-今日 6 场（云端更新 2026-12-25 00:01）
+今日 13 场（云端更新 2026-12-26 00:09）
 Fable HTTP 402 {"error":{"message":"Insufficient credits. This account never purchased credits. Make sure your key is on the correct account or org, and if so, purchase more at https://openrouter.ai/settings/credits","code":402,"metadata":{"limit_source":"openrouter_credits","remedy_hint":"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance."}}}
 
 编号      对阵                    我的         概率　Fable     F概率　F比分   
 ----------------------------------------------------------------------------
-周六016   赫尔城 vs 利物浦            客胜      64.8%　—        0.0%　—     
-周六007   伊普斯 vs 布伦特            客胜      58.4%　—        0.0%　—     
+周日006   水晶宫 vs 阿森纳            客胜      70.2%　—        0.0%　—     
+周六016   赫尔城 vs 利物浦            客胜      65.6%　—        0.0%　—     
+周日003   考文垂 vs 切尔西            客胜      60.6%　—        0.0%　—     
+周六001   西悉尼 vs 纽喷气机           主胜      59.6%　—        0.0%　—     
+周六007   伊普斯 vs 布伦特            客胜      59.1%　—        0.0%　—     
+周日002   阿德莱德 vs 中央海岸          主胜      56.3%　—        0.0%　—     
 周六017   纽卡斯尔 vs 曼城            客胜      53.2%　—        0.0%　—     
-周六005   埃弗顿 vs 桑德兰            主胜      53.2%　—        0.0%　—     
+周六005   埃弗顿 vs 桑德兰            主胜      52.7%　—        0.0%　—     
+周日001   墨尔本城 vs 奥克兰FC         主胜      49.0%　—        0.0%　—     
+周日004   圣克拉拉 vs 阿马多拉          主胜      48.9%　—        0.0%　—     
+周日005   曼联 vs 诺丁汉             主胜      48.0%　—        0.0%　—     
 周六002   维拉 vs 利兹联             主胜      45.2%　—        0.0%　—     
 周六006   热刺 vs 伯恩茅斯            主胜      43.2%　—        0.0%　—     
 
-写入 台账_Fable.csv（6 场）
+写入 台账_Fable.csv（13 场）
 退出码 = 0
